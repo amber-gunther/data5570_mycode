@@ -6,6 +6,7 @@ import { store } from '@/store';
 import { useAppDispatch } from '@/store/hooks';
 import { fetchPantry } from '@/store/pantrySlice';
 import { fetchRecipes } from '@/store/recipesSlice';
+import { fetchShopExtras } from '@/store/shopExtrasSlice';
 
 function LoadData() {
   const dispatch = useAppDispatch();
@@ -13,6 +14,7 @@ function LoadData() {
   useEffect(() => {
     dispatch(fetchPantry());
     dispatch(fetchRecipes());
+    dispatch(fetchShopExtras());
   }, [dispatch]);
 
   return null;

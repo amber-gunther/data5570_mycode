@@ -132,6 +132,34 @@ export const deletePantryItem = createAsyncThunk('pantry/delete', async (id: num
   return id;
 });
 
+export type PantryEdit = {
+  id: number;
+  name: string;
+  quantity: string;
+  unit: string;
+  storage_zone: string;
+  expiry_date: string | null;
+  bought_on: string | null;
+};
+
+export const updatePantryItem = createAsyncThunk('pantry/update', async (payload: PantryEdit) => {
+  const { data, error } = await supabase
+    .from('pantry')
+    .update({
+      name: payload.name,
+      quantity: payload.quantity,
+      unit: payload.unit,
+      storage_zone: payload.storage_zone,
+      expiry_date: payload.expiry_date || null,
+      bought_on: payload.bought_on || null,
+    })
+    .eq('id', payload.id)
+    .select()
+    .single();
+  throwIfError(error);
+  return parsePantryItem(data);
+});
+
 export const cookRecipeOnServer = createAsyncThunk(
   'pantry/cook',
   async (deductions: { id: number; amount: number }[], { getState }) => {
@@ -221,6 +249,13 @@ const pantrySlice = createSlice({
     },
     removeItem(state, action: PayloadAction<number>) {
       state.items = state.items.filter((item) => item.id !== action.payload);
+    },
+    replaceItem(state, action: PayloadAction<PantryItem>) {
+      const index = state.items.findIndex((row) => row.id === action.payload.id);
+      if (index >= 0) {
+        state.items[index] = action.payload;
+      }
+      dropEmptyLots(state);
     },
     adjustQuantity(state, action: PayloadAction<{ id: number; delta: number }>) {
       const item = state.items.find((row) => row.id === action.payload.id);
@@ -321,6 +356,13 @@ const pantrySlice = createSlice({
         }
         dropEmptyLots(state);
       })
+      .addCase(updatePantryItem.fulfilled, (state, action) => {
+        const index = state.items.findIndex((row) => row.id === action.payload.id);
+        if (index >= 0) {
+          state.items[index] = action.payload;
+        }
+        dropEmptyLots(state);
+      })
       .addCase(deletePantryItem.fulfilled, (state, action) => {
         state.items = state.items.filter((row) => row.id !== action.payload);
       })
@@ -353,6 +395,7 @@ export const {
   setItems,
   addItem,
   removeItem,
+  replaceItem,
   adjustQuantity,
   useIngredients,
   markThrownOut,

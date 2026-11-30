@@ -15,7 +15,7 @@ Kitchen inventory, expiry tracking, and saved recipes. The Expo app talks to **S
 
 1. Open https://supabase.com/dashboard/project/icmozzozwkmkcfanpmkf/sql/new
 2. Paste `supabase/schema.sql` and click **Run**.
-3. That creates `pantry`, `recipes`, and `recipe_ingredients`, plus a sample Milk lot and Scrambled eggs recipe.
+3. That creates `pantry`, `recipes`, `recipe_ingredients`, and `shop_extras`, plus a sample Milk lot and Scrambled eggs recipe. If those tables already exist, run `supabase/shop_extras.sql` instead.
 
 Expo uses the project URL and publishable (anon) key. Copy `freshtrack/.env.example` to `freshtrack/.env` if you need to override them. Do not put the `service_role` key in the app.
 
@@ -36,7 +36,7 @@ The app has bottom tabs plus detail screens:
 
 - **Pantry** — lots sorted by expiry; use-soon banner; add a lot
 - **Recipes** — saved recipes; add/edit/delete in the app
-- **Shop** — pick recipes; buy list is only what you still need
+- **Shop** — pick recipes, add a this-trip item, or check Keep on hand for staples; buy list is shortfalls plus every one-off
 - **Item details** — quantity, bought-on date, throw out vs remove, expiry
 - **Recipe details** — Have/Need, **I made this**, undo last cook
 
