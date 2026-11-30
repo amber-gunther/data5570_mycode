@@ -13,7 +13,13 @@ import {
   undoLastCookOnServer,
   useIngredients,
 } from '@/store/pantrySlice';
+import { supabase } from '@/lib/supabase';
 import { deleteRecipe, removeRecipeLocal } from '@/store/recipesSlice';
+
+export async function generateStaticParams(): Promise<{ id: string }[]> {
+  const { data } = await supabase.from('recipes').select('id');
+  return (data ?? []).map((row) => ({ id: String(row.id) }));
+}
 
 export default function RecipeDetails() {
   const { id } = useLocalSearchParams<{ id?: string }>();
