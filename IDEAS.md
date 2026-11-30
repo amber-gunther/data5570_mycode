@@ -15,7 +15,8 @@ Park features here so we do not keep building extras before the current slice is
 
 - **Empty pantry on first launch** — First pass: no hardcoded pantry fallback; an empty or failed GET shows an empty kitchen.
 - **Add / edit recipes in the app** — First pass: new/edit/delete screens POST/PUT/DELETE `/api/recipes/`.
-- **Shopping list** — First pass: Shop tab; pick recipes; buy list is only short/missing lines; **I bought this** adds lots.
+- **Shopping list** — First pass: Shop tab; pick recipes; this-trip vs keep-on-hand extras; buy list is shortfalls plus one-offs; **I bought this** adds lots and clears this-trip items.
+- **Check off items in the cart** — While shopping, tick Buy rows as they go in the cart. Checkmarks are only a visual “got it”; they do not add pantry lots. **I bought this** still adds lots and wipes the list as it does now.
 - **Buy in pack sizes** — Recipe need might be 4 eggs; stores sell 6 / 12 / 18. Let the shopper overwrite the qty that actually goes into the pantry (and maybe round up to a pack).
 - **Unit conversion** — First pass: convert within volume, weight, or count families (cup ↔ gallon, oz ↔ lb, egg ↔ count). Mixed families still show Unit.
 - **Undo after cooking** — First pass: **Undo last cook** restores the lots from the most recent **I made this**.
@@ -35,3 +36,4 @@ Add new thoughts here (date + one line). Do not implement until the foundation l
 - 2026-11-09 — When a product reaches zero inventory, update pantry (used_up / hide / remove). See parked list.
 - 2026-11-16 — Bought-on date on each pantry lot; Shop “I bought this” stamps today.
 - 2026-11-16 — Shop buy qty should be editable (eggs come in 12, not 4). See parked list.
+- 2026-11-30 — Check off shopping-list rows in the cart; I bought this still adds lots and clears the list. See parked list.
