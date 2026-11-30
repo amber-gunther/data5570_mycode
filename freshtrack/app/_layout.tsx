@@ -1,11 +1,27 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { Provider } from 'react-redux';
 
 import { store } from '@/store';
+import { useAppDispatch } from '@/store/hooks';
+import { fetchPantry } from '@/store/pantrySlice';
+import { fetchRecipes } from '@/store/recipesSlice';
+
+function LoadData() {
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    dispatch(fetchPantry());
+    dispatch(fetchRecipes());
+  }, [dispatch]);
+
+  return null;
+}
 
 export default function Layout() {
   return (
     <Provider store={store}>
+      <LoadData />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: '#2f6b4f' },
