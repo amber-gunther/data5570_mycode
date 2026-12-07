@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
 import { localDateISO } from '@/lib/expiry';
-import { formatShopQty, shopList } from '@/lib/shopList';
+import { formatQty, parseQty } from '@/lib/matchPantry';
+import { shopList, type ShopLine } from '@/lib/shopList';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addItem, createPantryItem, isOnHand } from '@/store/pantrySlice';
 import { toggleSelected } from '@/store/recipesSlice';
@@ -15,6 +16,10 @@ import {
   removeExtraLocal,
   type ShopExtra,
 } from '@/store/shopExtrasSlice';
+
+function lineKey(line: ShopLine) {
+  return `${line.name.toLowerCase()}|${line.unit.toLowerCase()}`;
+}
 
 function ExtraRow({
   extra,
@@ -52,6 +57,28 @@ export default function Shop() {
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('count');
   const [keepOnHand, setKeepOnHand] = useState(false);
+  const [inCart, setInCart] = useState<Record<string, boolean>>({});
+  const [buyQty, setBuyQty] = useState<Record<string, string>>({});
+  const lineSignature = lines.map((line) => `${lineKey(line)}:${line.buy}`).join(';');
+
+  useEffect(() => {
+    setInCart((prev) => {
+      const next: Record<string, boolean> = {};
+      for (const line of lines) {
+        const key = lineKey(line);
+        next[key] = prev[key] ?? false;
+      }
+      return next;
+    });
+    setBuyQty((prev) => {
+      const next: Record<string, string> = {};
+      for (const line of lines) {
+        const key = lineKey(line);
+        next[key] = prev[key] ?? String(line.buy);
+      }
+      return next;
+    });
+  }, [lineSignature]);
 
   function handleAddExtra() {
     const trimmed = name.trim();
@@ -83,11 +110,19 @@ export default function Shop() {
       });
   }
 
+  function qtyToBuy(line: ShopLine) {
+    const typed = parseQty(buyQty[lineKey(line)] ?? '');
+    if (Number.isFinite(typed) && typed > 0) {
+      return String(typed);
+    }
+    return String(line.buy);
+  }
+
   function handleBought() {
     const pantryWrites = lines.map((line) => {
       const payload = {
         name: line.name,
-        quantity: String(line.buy),
+        quantity: qtyToBuy(line),
         unit: line.unit,
         storage_zone: 'pantry',
         expiry_date: null as string | null,
@@ -103,6 +138,8 @@ export default function Shop() {
       for (const extra of thisTrip) {
         handleRemoveExtra(extra.id);
       }
+      setInCart({});
+      setBuyQty({});
     });
   }
 
@@ -122,7 +159,8 @@ export default function Shop() {
         <Text style={styles.heading}>Shopping list</Text>
         <Text style={styles.lede}>
           Pick recipes, jot a one-off like an extra loaf of bread, or mark staples to keep on hand.
-          Buy is recipes and staples you are short on, plus every this-trip item.
+          Tick items as they go in the cart, and change the buy qty if you grab a different pack
+          size. I bought this still adds lots for every Buy row.
         </Text>
         {recipes.map((recipe) => {
           const on = selectedIds.includes(recipe.id);
@@ -193,16 +231,44 @@ export default function Shop() {
         {lines.length === 0 ? (
           <Text style={styles.empty}>{emptyCopy}</Text>
         ) : (
-          lines.map((line) => (
-            <View key={`${line.name}-${line.unit}`} style={styles.row}>
-              <View style={styles.copy}>
-                <Text style={styles.name}>{line.name}</Text>
-                <Text style={styles.meta}>
-                  {formatShopQty(line)} · have {line.have} {line.unit} · {line.recipeTitles.join(', ')}
-                </Text>
+          lines.map((line) => {
+            const key = lineKey(line);
+            const checked = Boolean(inCart[key]);
+            return (
+              <View key={key} style={[styles.row, checked ? styles.rowChecked : null]}>
+                <Pressable
+                  onPress={() => setInCart((prev) => ({ ...prev, [key]: !checked }))}
+                  style={styles.cartCheck}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  accessibilityLabel={`In cart: ${line.name}`}
+                >
+                  <View style={[styles.checkbox, checked ? styles.checkboxOn : null]}>
+                    {checked ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                </Pressable>
+                <View style={styles.copy}>
+                  <Text style={styles.name}>{line.name}</Text>
+                  <Text style={styles.meta}>
+                    need {formatQty(line.buy)} {line.unit} · have {line.have} {line.unit} ·{' '}
+                    {line.recipeTitles.join(', ')}
+                  </Text>
+                  <View style={styles.buyQtyRow}>
+                    <Text style={styles.buyQtyLabel}>Buy</Text>
+                    <TextInput
+                      style={styles.buyQtyInput}
+                      keyboardType="numeric"
+                      value={buyQty[key] ?? String(line.buy)}
+                      onChangeText={(value) =>
+                        setBuyQty((prev) => ({ ...prev, [key]: value }))
+                      }
+                    />
+                    <Text style={styles.buyQtyLabel}>{line.unit}</Text>
+                  </View>
+                </View>
               </View>
-            </View>
-          ))
+            );
+          })
         )}
         {lines.length > 0 ? (
           <Button title="I bought this (add lots)" onPress={handleBought} />
@@ -248,11 +314,40 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   row: {
+    alignItems: 'flex-start',
     backgroundColor: '#f4f7f4',
     borderRadius: 12,
+    flexDirection: 'row',
+    gap: 12,
     marginBottom: 10,
     paddingHorizontal: 16,
     paddingVertical: 12,
+  },
+  rowChecked: {
+    backgroundColor: '#e7eee8',
+  },
+  cartCheck: {
+    paddingTop: 2,
+  },
+  buyQtyRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  buyQtyLabel: {
+    color: '#4b5563',
+    fontSize: 14,
+  },
+  buyQtyInput: {
+    borderColor: '#d1d5db',
+    borderRadius: 8,
+    borderWidth: 1,
+    fontSize: 16,
+    minWidth: 72,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    textAlign: 'center',
   },
   extraRow: {
     alignItems: 'center',

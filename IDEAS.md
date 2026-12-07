@@ -16,8 +16,8 @@ Park features here so we do not keep building extras before the current slice is
 - **Empty pantry on first launch** — First pass: no hardcoded pantry fallback; an empty or failed GET shows an empty kitchen.
 - **Add / edit recipes in the app** — First pass: new/edit/delete screens POST/PUT/DELETE `/api/recipes/`.
 - **Shopping list** — First pass: Shop tab; pick recipes; this-trip vs keep-on-hand extras; buy list is shortfalls plus one-offs; **I bought this** adds lots and clears this-trip items.
-- **Check off items in the cart** — While shopping, tick Buy rows as they go in the cart. Checkmarks are only a visual “got it”; they do not add pantry lots. **I bought this** still adds lots and wipes the list as it does now.
-- **Buy in pack sizes** — Recipe need might be 4 eggs; stores sell 6 / 12 / 18. Let the shopper overwrite the qty that actually goes into the pantry (and maybe round up to a pack).
+- **Check off items in the cart** — First pass: tick Buy rows as they go in the cart. Checkmarks are only a visual “got it”; they do not add pantry lots. **I bought this** still adds lots and wipes this-trip items.
+- **Buy in pack sizes** — First pass: each Buy row has an editable qty (needed amount is the default). **I bought this** uses that qty for the pantry lot. Round-up to a pack size is still later.
 - **Unit conversion** — First pass: convert within volume, weight, or count families (cup ↔ gallon, oz ↔ lb, egg ↔ count). Mixed families still show Unit.
 - **Undo after cooking** — First pass: **Undo last cook** restores the lots from the most recent **I made this**.
 - **Throw out vs used up** — First pass: item details **Throw out** sets `thrown_out` and hides the row; hitting 0 still sets `used_up`.
