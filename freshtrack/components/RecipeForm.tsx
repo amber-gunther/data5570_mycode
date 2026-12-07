@@ -1,6 +1,8 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ChipPicker } from '@/components/ChipPicker';
+import { UNIT_CHOICES } from '@/lib/units';
 import type { RecipeDraft } from '@/store/recipesSlice';
 
 type RecipeFormProps = {
@@ -75,13 +77,12 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
               value={line.quantity}
               onChangeText={(value) => setIngredient(index, 'quantity', value)}
             />
-            <TextInput
-              style={[styles.input, styles.half]}
-              placeholder="Unit"
-              value={line.unit}
-              onChangeText={(value) => setIngredient(index, 'unit', value)}
-            />
           </View>
+          <ChipPicker
+            value={line.unit}
+            options={UNIT_CHOICES}
+            onChange={(value) => setIngredient(index, 'unit', value)}
+          />
           {draft.ingredients.length > 1 ? (
             <Button title="Remove line" onPress={() => removeIngredient(index)} />
           ) : null}

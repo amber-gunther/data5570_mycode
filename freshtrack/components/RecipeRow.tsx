@@ -1,14 +1,24 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { planCook } from '@/lib/matchPantry';
+import type { PantryItem } from '@/store/pantrySlice';
 import type { Recipe } from '@/store/recipesSlice';
 
 type RecipeRowProps = {
   recipe: Recipe;
+  pantryItems: PantryItem[];
   onPress: (recipe: Recipe) => void;
 };
 
-export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
+export function RecipeRow({ recipe, pantryItems, onPress }: RecipeRowProps) {
   const count = recipe.ingredients.length;
+  const plan = planCook(recipe, pantryItems);
+  const cookLabel = plan.ok
+    ? 'Can cook'
+    : plan.lines.some((line) => line.kind === 'ok')
+      ? 'Partial'
+      : 'Need items';
+  const cookStyle = plan.ok ? styles.can : styles.need;
 
   return (
     <Pressable onPress={() => onPress(recipe)} style={styles.row}>
@@ -19,6 +29,7 @@ export function RecipeRow({ recipe, onPress }: RecipeRowProps) {
           ingredient{count === 1 ? '' : 's'}
         </Text>
       </View>
+      <Text style={cookStyle}>{cookLabel}</Text>
       <Text style={styles.chevron}>›</Text>
     </Pressable>
   );
@@ -46,6 +57,18 @@ const styles = StyleSheet.create({
     color: '#4b5563',
     fontSize: 14,
     marginTop: 4,
+  },
+  can: {
+    color: '#2f6b4f',
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 8,
+  },
+  need: {
+    color: '#b45309',
+    fontSize: 13,
+    fontWeight: '700',
+    marginLeft: 8,
   },
   chevron: {
     color: '#6b7280',

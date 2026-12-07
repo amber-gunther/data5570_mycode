@@ -7,8 +7,11 @@ export const Container = ({ children }: { children: React.ReactNode }) => {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    padding: 24,
+    alignSelf: 'center',
     backgroundColor: 'white',
+    flex: 1,
+    maxWidth: 720,
+    padding: 24,
+    width: '100%',
   },
 });

@@ -52,6 +52,18 @@ const COUNT_ALIASES = new Set([
   'items',
 ]);
 
+export const UNIT_CHOICES = [
+  'count',
+  'slices',
+  'cup',
+  'Tbsp',
+  'tsp',
+  'oz',
+  'lb',
+  'g',
+  'gallon',
+];
+
 function key(unit: string) {
   return unit.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }

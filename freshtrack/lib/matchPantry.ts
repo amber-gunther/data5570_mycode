@@ -97,6 +97,23 @@ function fifoLots(ingredient: RecipeIngredient, items: PantryItem[]) {
     });
 }
 
+export function scaleRecipe(recipe: Recipe, servings: number): Recipe {
+  const base = recipe.servings > 0 ? recipe.servings : 1;
+  const next = Math.max(1, Math.round(servings) || 1);
+  const factor = next / base;
+  return {
+    ...recipe,
+    servings: next,
+    ingredients: recipe.ingredients.map((line) => {
+      const qty = parseQty(line.quantity);
+      return {
+        ...line,
+        quantity: Number.isFinite(qty) ? formatQty(qty * factor) : line.quantity,
+      };
+    }),
+  };
+}
+
 export function planCook(recipe: Recipe, items: PantryItem[]): CookPlan {
   const reserved: Record<number, number> = {};
   const deductions: { id: number; amount: number }[] = [];

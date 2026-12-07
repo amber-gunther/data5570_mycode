@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
-import { planCook } from '@/lib/matchPantry';
+import { planCook, scaleRecipe } from '@/lib/matchPantry';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   cookRecipeOnServer,
@@ -31,8 +31,16 @@ export default function RecipeDetails() {
   const recipe = useAppSelector((state) =>
     state.recipes.items.find((row) => row.id === recipeId),
   );
-  const plan = recipe ? planCook(recipe, pantryItems) : null;
+  const [cookServings, setCookServings] = useState(1);
   const [message, setMessage] = useState('');
+  const scaled = recipe ? scaleRecipe(recipe, cookServings) : null;
+  const plan = scaled ? planCook(scaled, pantryItems) : null;
+
+  useEffect(() => {
+    if (recipe) {
+      setCookServings(recipe.servings);
+    }
+  }, [recipe?.id, recipe?.servings]);
 
   function handleMadeThis() {
     if (!plan?.ok) {
@@ -81,7 +89,23 @@ export default function RecipeDetails() {
           {recipe ? (
             <>
               <Text style={styles.label}>Servings</Text>
-              <Text style={styles.value}>{recipe.servings}</Text>
+              <View style={styles.qtyRow}>
+                <Button
+                  title="−"
+                  disabled={cookServings <= 1}
+                  onPress={() => setCookServings((value) => Math.max(1, value - 1))}
+                  style={styles.step}
+                />
+                <Text style={styles.value}>
+                  {cookServings}
+                  {recipe.servings !== cookServings ? ` (written for ${recipe.servings})` : ''}
+                </Text>
+                <Button
+                  title="+"
+                  onPress={() => setCookServings((value) => value + 1)}
+                  style={styles.step}
+                />
+              </View>
               {recipe.notes ? (
                 <>
                   <Text style={styles.label}>Notes</Text>
@@ -89,7 +113,7 @@ export default function RecipeDetails() {
                 </>
               ) : null}
               <Text style={styles.label}>Ingredients vs pantry</Text>
-              {recipe.ingredients.map((line) => {
+              {(scaled ?? recipe).ingredients.map((line) => {
                 const check = plan?.lines.find((row) => row.ingredientId === line.id);
                 const kind = check?.kind ?? 'missing';
                 const badge =
@@ -165,10 +189,24 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textTransform: 'uppercase',
   },
+  qtyRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  step: {
+    marginHorizontal: 0,
+    minWidth: 56,
+    padding: 12,
+  },
   value: {
     fontSize: 20,
     fontWeight: '600',
     marginBottom: 4,
+    minWidth: 48,
+    paddingHorizontal: 12,
+    textAlign: 'center',
   },
   notes: {
     fontSize: 16,

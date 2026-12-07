@@ -4,12 +4,14 @@ import { useRouter } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
 import { RecipeList } from '@/components/RecipeList';
+import { isOnHand } from '@/store/pantrySlice';
 import { useAppSelector } from '@/store/hooks';
 import type { Recipe } from '@/store/recipesSlice';
 
 export default function Recipes() {
   const router = useRouter();
   const recipes = useAppSelector((state) => state.recipes.items);
+  const pantryItems = useAppSelector((state) => state.pantry.items.filter(isOnHand));
 
   function openRecipe(recipe: Recipe) {
     router.push(`/recipe/${recipe.id}`);
@@ -20,9 +22,10 @@ export default function Recipes() {
       <Container>
         <Text style={styles.heading}>Saved recipes</Text>
         <Text style={styles.lede}>
-          Open a recipe to see which ingredients you already have in the pantry.
+          Open a recipe to see which ingredients you already have in the pantry. Can cook means
+          every line is in the pantry with a matching unit and enough quantity.
         </Text>
-        <RecipeList recipes={recipes} onSelect={openRecipe} />
+        <RecipeList recipes={recipes} pantryItems={pantryItems} onSelect={openRecipe} />
         <Button title="Add a recipe" onPress={() => router.push('/recipe/new')} />
       </Container>
     </ScrollView>

@@ -3,7 +3,11 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button } from '@/components/Button';
+import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
+import { DateField } from '@/components/DateField';
+import { guessExpiry, STORAGE_ZONES } from '@/lib/shelfLife';
+import { UNIT_CHOICES } from '@/lib/units';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   adjustQuantity,
@@ -159,40 +163,29 @@ export default function Details() {
               <Text style={styles.label}>Name</Text>
               <TextInput style={styles.input} value={name} onChangeText={setName} />
               <Text style={styles.label}>Quantity</Text>
-              <View style={styles.fieldRow}>
-                <TextInput
-                  style={[styles.input, styles.half]}
-                  value={qty}
-                  onChangeText={setQty}
-                  keyboardType="numeric"
-                />
-                <TextInput
-                  style={[styles.input, styles.half]}
-                  value={unit}
-                  onChangeText={setUnit}
-                  placeholder="Unit"
-                />
-              </View>
+              <TextInput
+                style={styles.input}
+                value={qty}
+                onChangeText={setQty}
+                keyboardType="numeric"
+              />
+              <Text style={styles.label}>Unit</Text>
+              <ChipPicker value={unit} options={UNIT_CHOICES} onChange={setUnit} />
               <Text style={styles.label}>Storage</Text>
-              <TextInput
-                style={styles.input}
-                value={storage}
-                onChangeText={setStorage}
-                placeholder="fridge / pantry / freezer"
-              />
+              <ChipPicker value={storage} options={[...STORAGE_ZONES]} onChange={setStorage} />
               <Text style={styles.label}>Bought on</Text>
-              <TextInput
-                style={styles.input}
-                value={boughtOn}
-                onChangeText={setBoughtOn}
-                placeholder="YYYY-MM-DD"
-              />
+              <DateField value={boughtOn} onChange={setBoughtOn} />
               <Text style={styles.label}>Expiry</Text>
-              <TextInput
-                style={styles.input}
-                value={expiry}
-                onChangeText={setExpiry}
-                placeholder="YYYY-MM-DD (optional)"
+              <DateField value={expiry} onChange={setExpiry} placeholder="optional" />
+              <Button
+                title="Guess expiry"
+                onPress={() => {
+                  const guessed = guessExpiry(name, storage, boughtOn);
+                  if (guessed) {
+                    setExpiry(guessed.date);
+                  }
+                }}
+                style={styles.secondary}
               />
               <Button title="Save changes" onPress={handleSave} />
               <Button title="Cancel" onPress={() => setEditing(false)} style={styles.secondary} />

@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
+import { UNIT_CHOICES } from '@/lib/units';
 import { localDateISO } from '@/lib/expiry';
 import { formatQty, parseQty } from '@/lib/matchPantry';
 import { shopList, type ShopLine } from '@/lib/shopList';
@@ -189,13 +191,8 @@ export default function Shop() {
             value={quantity}
             onChangeText={setQuantity}
           />
-          <TextInput
-            style={[styles.input, styles.half]}
-            placeholder="Unit"
-            value={unit}
-            onChangeText={setUnit}
-          />
         </View>
+        <ChipPicker value={unit} options={UNIT_CHOICES} onChange={setUnit} />
         <Pressable
           onPress={() => setKeepOnHand((value) => !value)}
           style={styles.checkRow}

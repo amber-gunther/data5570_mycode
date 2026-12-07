@@ -1,14 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { RecipeRow } from '@/components/RecipeRow';
+import type { PantryItem } from '@/store/pantrySlice';
 import type { Recipe } from '@/store/recipesSlice';
 
 type RecipeListProps = {
   recipes: Recipe[];
+  pantryItems: PantryItem[];
   onSelect: (recipe: Recipe) => void;
 };
 
-export function RecipeList({ recipes, onSelect }: RecipeListProps) {
+export function RecipeList({ recipes, pantryItems, onSelect }: RecipeListProps) {
   if (recipes.length === 0) {
     return <Text style={styles.empty}>No saved recipes yet.</Text>;
   }
@@ -16,7 +18,12 @@ export function RecipeList({ recipes, onSelect }: RecipeListProps) {
   return (
     <View style={styles.list}>
       {recipes.map((recipe) => (
-        <RecipeRow key={recipe.id} recipe={recipe} onPress={onSelect} />
+        <RecipeRow
+          key={recipe.id}
+          recipe={recipe}
+          pantryItems={pantryItems}
+          onPress={onSelect}
+        />
       ))}
     </View>
   );
