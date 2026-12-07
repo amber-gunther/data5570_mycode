@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/Button';
+import { AddStoragePlace } from '@/components/AddStoragePlace';
 import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { DateField } from '@/components/DateField';
 import { PantryList } from '@/components/PantryList';
+import { StoragePicker } from '@/components/StoragePicker';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { localDateISO, sortByExpiry, useSoonItems } from '@/lib/expiry';
-import { guessExpiry, STORAGE_ZONES } from '@/lib/shelfLife';
+import { guessExpiry } from '@/lib/shelfLife';
+import { kindForPlace } from '@/lib/storagePlaces';
 import { UNIT_CHOICES } from '@/lib/units';
 import { addItem, createPantryItem, isOnHand, PantryItem } from '@/store/pantrySlice';
 
@@ -20,6 +23,7 @@ export default function Home() {
     sortByExpiry(state.pantry.items.filter(isOnHand)),
   );
   const soon = useSoonItems(items);
+  const customPlaces = useAppSelector((state) => state.storagePlaces.items);
 
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -28,13 +32,14 @@ export default function Home() {
   const [expiry, setExpiry] = useState('');
   const [boughtOn, setBoughtOn] = useState(localDateISO());
   const [expiryTouched, setExpiryTouched] = useState(false);
-  const guess = guessExpiry(name, storage, boughtOn);
+  const [panel, setPanel] = useState<'menu' | 'lot' | 'place' | null>(null);
+  const guess = guessExpiry(name, kindForPlace(storage, customPlaces), boughtOn);
 
   function applyGuess(nextName: string, nextStorage: string, nextBought: string) {
     if (expiryTouched) {
       return;
     }
-    const next = guessExpiry(nextName, nextStorage, nextBought);
+    const next = guessExpiry(nextName, kindForPlace(nextStorage, customPlaces), nextBought);
     setExpiry(next?.date ?? '');
   }
 
@@ -43,7 +48,7 @@ export default function Home() {
     if (!trimmed) {
       return;
     }
-    const guessed = guessExpiry(trimmed, storage, boughtOn);
+    const guessed = guessExpiry(trimmed, kindForPlace(storage, customPlaces), boughtOn);
     const payload = {
       name: trimmed,
       quantity: quantity.trim() || '1',
@@ -62,6 +67,7 @@ export default function Home() {
     setExpiry('');
     setBoughtOn(localDateISO());
     setExpiryTouched(false);
+    setPanel(null);
   }
 
   function openDetails(item: PantryItem) {
@@ -71,67 +77,98 @@ export default function Home() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Container>
-        <Text style={styles.heading}>What's in the kitchen</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.heading}>What's in the kitchen</Text>
+          <Pressable
+            onPress={() => setPanel((value) => (value ? null : 'menu'))}
+            style={styles.menuButton}
+            accessibilityRole="button"
+            accessibilityLabel="Add menu"
+          >
+            <Text style={styles.menuIcon}>☰</Text>
+          </Pressable>
+        </View>
+        {panel === 'menu' ? (
+          <View style={styles.menu}>
+            <Pressable onPress={() => setPanel('lot')} style={styles.menuItem}>
+              <Text style={styles.menuItemText}>Add a lot</Text>
+            </Pressable>
+            <Pressable onPress={() => setPanel('place')} style={styles.menuItem}>
+              <Text style={styles.menuItemText}>Add a location</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {panel === 'lot' ? (
+          <View style={styles.panel}>
+            <Text style={styles.subheading}>Add a lot</Text>
+            <Text style={styles.hint}>
+              Each add is its own package. Two milk jugs with different expiries stay as two rows;
+              cooking uses the oldest first. Leave expiry blank and we guess from the food and
+              storage. Add a new location from the menu first if it is not in the list yet.
+            </Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Name (e.g. yogurt)"
+              value={name}
+              onChangeText={(value) => {
+                setName(value);
+                applyGuess(value, storage, boughtOn);
+              }}
+            />
+            <View style={styles.row}>
+              <TextInput
+                style={[styles.input, styles.half]}
+                placeholder="Qty"
+                keyboardType="numeric"
+                value={quantity}
+                onChangeText={setQuantity}
+              />
+            </View>
+            <Text style={styles.fieldLabel}>Unit</Text>
+            <ChipPicker value={unit} options={UNIT_CHOICES} onChange={setUnit} />
+            <Text style={styles.fieldLabel}>Storage</Text>
+            <StoragePicker
+              value={storage}
+              custom={customPlaces}
+              onChange={(value) => {
+                setStorage(value);
+                applyGuess(name, value, boughtOn);
+              }}
+            />
+            <Text style={styles.fieldLabel}>Bought on</Text>
+            <DateField
+              value={boughtOn}
+              onChange={(value) => {
+                setBoughtOn(value);
+                applyGuess(name, storage, value);
+              }}
+            />
+            <Text style={styles.fieldLabel}>Expiry</Text>
+            <DateField
+              value={expiry}
+              onChange={(value) => {
+                setExpiryTouched(true);
+                setExpiry(value);
+              }}
+              placeholder="optional"
+            />
+            {guess && !expiryTouched ? <Text style={styles.guess}>{guess.hint}</Text> : null}
+            <Button title="Add to pantry" onPress={handleAdd} />
+            <Button title="Cancel" onPress={() => setPanel(null)} style={styles.cancel} />
+          </View>
+        ) : null}
+        {panel === 'place' ? (
+          <View style={styles.panel}>
+            <Text style={styles.subheading}>Add a location</Text>
+            <AddStoragePlace startOpen onClose={() => setPanel(null)} onSaved={() => setPanel(null)} />
+          </View>
+        ) : null}
         {soon.length > 0 ? (
           <Text style={styles.soonBanner}>
             Use soon ({soon.length}): {soon.map((item) => item.name).join(', ')}
           </Text>
         ) : null}
         <PantryList items={items} onSelect={openDetails} />
-
-        <Text style={styles.subheading}>Add a lot</Text>
-        <Text style={styles.hint}>
-          Each add is its own package. Two milk jugs with different expiries stay as two rows;
-          cooking uses the oldest first. Leave expiry blank and we guess from the food and storage.
-        </Text>
-        <TextInput
-          style={styles.input}
-          placeholder="Name (e.g. yogurt)"
-          value={name}
-          onChangeText={(value) => {
-            setName(value);
-            applyGuess(value, storage, boughtOn);
-          }}
-        />
-        <View style={styles.row}>
-          <TextInput
-            style={[styles.input, styles.half]}
-            placeholder="Qty"
-            keyboardType="numeric"
-            value={quantity}
-            onChangeText={setQuantity}
-          />
-        </View>
-        <Text style={styles.fieldLabel}>Unit</Text>
-        <ChipPicker value={unit} options={UNIT_CHOICES} onChange={setUnit} />
-        <Text style={styles.fieldLabel}>Storage</Text>
-        <ChipPicker
-          value={storage}
-          options={[...STORAGE_ZONES]}
-          onChange={(value) => {
-            setStorage(value);
-            applyGuess(name, value, boughtOn);
-          }}
-        />
-        <Text style={styles.fieldLabel}>Bought on</Text>
-        <DateField
-          value={boughtOn}
-          onChange={(value) => {
-            setBoughtOn(value);
-            applyGuess(name, storage, value);
-          }}
-        />
-        <Text style={styles.fieldLabel}>Expiry</Text>
-        <DateField
-          value={expiry}
-          onChange={(value) => {
-            setExpiryTouched(true);
-            setExpiry(value);
-          }}
-          placeholder="optional"
-        />
-        {guess && !expiryTouched ? <Text style={styles.guess}>{guess.hint}</Text> : null}
-        <Button title="Add to pantry" onPress={handleAdd} />
       </Container>
     </ScrollView>
   );
@@ -146,10 +183,54 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingBottom: 24,
   },
+  headerRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
   heading: {
+    flex: 1,
     fontSize: 22,
     fontWeight: '700',
+    marginBottom: 0,
+    marginRight: 12,
+  },
+  menuButton: {
+    alignItems: 'center',
+    borderColor: '#d1d5db',
+    borderRadius: 10,
+    borderWidth: 1,
+    height: 40,
+    justifyContent: 'center',
+    width: 40,
+  },
+  menuIcon: {
+    fontSize: 22,
+    lineHeight: 24,
+  },
+  menu: {
+    backgroundColor: '#f9fafb',
+    borderColor: '#e5e7eb',
+    borderRadius: 12,
+    borderWidth: 1,
     marginBottom: 16,
+    overflow: 'hidden',
+  },
+  menuItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  menuItemText: {
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  panel: {
+    marginBottom: 16,
+  },
+  cancel: {
+    backgroundColor: '#9ca3af',
+    marginHorizontal: 0,
   },
   soonBanner: {
     backgroundColor: '#fef3c7',

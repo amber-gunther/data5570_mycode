@@ -6,7 +6,9 @@ import { Button } from '@/components/Button';
 import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { DateField } from '@/components/DateField';
-import { guessExpiry, STORAGE_ZONES } from '@/lib/shelfLife';
+import { StoragePicker } from '@/components/StoragePicker';
+import { guessExpiry } from '@/lib/shelfLife';
+import { kindForPlace, themeForPlace } from '@/lib/storagePlaces';
 import { UNIT_CHOICES } from '@/lib/units';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
@@ -29,6 +31,7 @@ export default function Details() {
   const item = useAppSelector((state) =>
     state.pantry.items.find((row) => row.id === itemId),
   );
+  const customPlaces = useAppSelector((state) => state.storagePlaces.items);
   const quantity = item ? Number(item.quantity) : 0;
   const canDecrease = Number.isFinite(quantity) && quantity > 0;
 
@@ -172,7 +175,7 @@ export default function Details() {
               <Text style={styles.label}>Unit</Text>
               <ChipPicker value={unit} options={UNIT_CHOICES} onChange={setUnit} />
               <Text style={styles.label}>Storage</Text>
-              <ChipPicker value={storage} options={[...STORAGE_ZONES]} onChange={setStorage} />
+              <StoragePicker value={storage} custom={customPlaces} onChange={setStorage} />
               <Text style={styles.label}>Bought on</Text>
               <DateField value={boughtOn} onChange={setBoughtOn} />
               <Text style={styles.label}>Expiry</Text>
@@ -180,7 +183,7 @@ export default function Details() {
               <Button
                 title="Guess expiry"
                 onPress={() => {
-                  const guessed = guessExpiry(name, storage, boughtOn);
+                  const guessed = guessExpiry(name, kindForPlace(storage, customPlaces), boughtOn);
                   if (guessed) {
                     setExpiry(guessed.date);
                   }
@@ -210,7 +213,9 @@ export default function Details() {
                 cannot go below 0.
               </Text>
               <Text style={styles.label}>Storage</Text>
-              <Text style={styles.value}>{item.storage_zone}</Text>
+              <Text style={[styles.value, { color: themeForPlace(item.storage_zone, customPlaces).text }]}>
+                {item.storage_zone}
+              </Text>
               <Text style={styles.label}>Status</Text>
               <Text style={styles.value}>{item.status}</Text>
               <Text style={styles.label}>Bought on</Text>

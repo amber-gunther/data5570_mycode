@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { Button } from '@/components/Button';
 import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { UNIT_CHOICES } from '@/lib/units';
-import { localDateISO } from '@/lib/expiry';
 import { formatQty, namesMatch, parseQty } from '@/lib/matchPantry';
-import { guessExpiry, guessStorageZone } from '@/lib/shelfLife';
+import { guessStorageZone } from '@/lib/shelfLife';
 import { shopList, type ShopLine } from '@/lib/shopList';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { addItem, createPantryItem, isOnHand } from '@/store/pantrySlice';
+import { isOnHand } from '@/store/pantrySlice';
+import { setUnpack } from '@/store/storagePlacesSlice';
 import { toggleSelected } from '@/store/recipesSlice';
 import {
   addExtraLocal,
@@ -46,6 +47,7 @@ function ExtraRow({
 
 export default function Shop() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const recipes = useAppSelector((state) => state.recipes.items);
   const selectedIds = useAppSelector((state) => state.recipes.selectedIds);
   const extras = useAppSelector((state) => state.shopExtras.items);
@@ -140,33 +142,22 @@ export default function Shop() {
 
   function handleBought() {
     const bought = visibleLines.filter((line) => inCart[lineKey(line)]);
-    const today = localDateISO();
-    const pantryWrites = bought.map((line) => {
-      const storage = guessStorageZone(line.name);
-      const guessed = guessExpiry(line.name, storage, today);
-      const payload = {
-        name: line.name,
-        quantity: qtyToBuy(line),
-        unit: line.unit,
-        storage_zone: storage,
-        expiry_date: guessed?.date ?? null,
-        bought_on: today,
-      };
-      return dispatch(createPantryItem(payload))
-        .unwrap()
-        .catch(() => {
-          dispatch(addItem(payload));
-        });
-    });
-    Promise.all(pantryWrites).then(() => {
-      for (const line of bought) {
-        for (const extra of matchingThisTrip(line)) {
-          handleRemoveExtra(extra.id);
-        }
-      }
-      setInCart({});
-      setBuyQty({});
-    });
+    if (bought.length === 0) {
+      return;
+    }
+    dispatch(
+      setUnpack(
+        bought.map((line) => ({
+          name: line.name,
+          quantity: qtyToBuy(line),
+          unit: line.unit,
+          place: guessStorageZone(line.name),
+          extraIds: matchingThisTrip(line).map((extra) => extra.id),
+        })),
+      ),
+    );
+    setInCart({});
+    router.push('/put-away');
   }
 
   let emptyCopy = 'Select a recipe or add something to the list.';
@@ -188,7 +179,8 @@ export default function Shop() {
         <Text style={styles.lede}>
           Pick recipes, jot a one-off like an extra loaf of bread, or mark staples to keep on hand.
           Tick items as they go in the cart, and change the buy qty if you grab a different pack
-          size. I bought this only adds ticked rows, with a guessed storage zone and expiry. Skip
+          size. I bought this opens Put away so you can see fridge vs pantry before lots are saved.
+          Skip
           if the store is out — typed this-trip extras leave the list; recipe lines stay until you
           un-pick the recipe.
         </Text>
@@ -297,7 +289,7 @@ export default function Shop() {
           })
         )}
         {visibleLines.some((line) => inCart[lineKey(line)]) ? (
-          <Button title="I bought this (add lots)" onPress={handleBought} />
+          <Button title="I bought this (put away)" onPress={handleBought} />
         ) : visibleLines.length > 0 ? (
           <Text style={styles.empty}>Tick what went in the cart, then add those lots.</Text>
         ) : null}

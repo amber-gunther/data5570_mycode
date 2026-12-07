@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { expiryBucket } from '@/lib/expiry';
+import { themeForPlace } from '@/lib/storagePlaces';
 import type { PantryItem } from '@/store/pantrySlice';
+import { useAppSelector } from '@/store/hooks';
 
 type PantryRowProps = {
   item: PantryItem;
@@ -9,15 +11,20 @@ type PantryRowProps = {
 };
 
 export function PantryRow({ item, onPress }: PantryRowProps) {
+  const custom = useAppSelector((state) => state.storagePlaces.items);
+  const theme = themeForPlace(item.storage_zone, custom);
   const bucket = expiryBucket(item);
   const urgency =
     bucket === 'past' ? 'Expired' : bucket === 'critical' ? 'Use in 48h' : bucket === 'soon' ? 'Use this week' : '';
 
   return (
-    <Pressable onPress={() => onPress(item)} style={styles.row}>
+    <Pressable
+      onPress={() => onPress(item)}
+      style={[styles.row, { backgroundColor: theme.bg, borderColor: theme.border, borderWidth: 1 }]}
+    >
       <View style={styles.copy}>
         <Text style={styles.name}>{item.name}</Text>
-        <Text style={styles.meta}>
+        <Text style={[styles.meta, { color: theme.text }]}>
           {item.quantity} {item.unit} · {item.storage_zone}
           {item.bought_on ? ` · bought ${item.bought_on}` : ''}
           {item.expiry_date ? ` · use by ${item.expiry_date}` : ''}
@@ -32,7 +39,7 @@ export function PantryRow({ item, onPress }: PantryRowProps) {
 const styles = StyleSheet.create({
   row: {
     alignItems: 'center',
-    backgroundColor: '#f4f7f4',
+    backgroundColor: '#dcfce7',
     borderRadius: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',

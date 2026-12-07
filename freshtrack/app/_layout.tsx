@@ -7,6 +7,7 @@ import { useAppDispatch } from '@/store/hooks';
 import { fetchPantry } from '@/store/pantrySlice';
 import { fetchRecipes } from '@/store/recipesSlice';
 import { fetchShopExtras } from '@/store/shopExtrasSlice';
+import { fetchStoragePlaces } from '@/store/storagePlacesSlice';
 
 function LoadData() {
   const dispatch = useAppDispatch();
@@ -15,6 +16,7 @@ function LoadData() {
     dispatch(fetchPantry());
     dispatch(fetchRecipes());
     dispatch(fetchShopExtras());
+    dispatch(fetchStoragePlaces());
   }, [dispatch]);
 
   return null;
@@ -36,6 +38,7 @@ export default function Layout() {
         <Stack.Screen name="recipe/[id]" />
         <Stack.Screen name="recipe/new" />
         <Stack.Screen name="recipe/edit" />
+        <Stack.Screen name="put-away" />
       </Stack>
     </Provider>
   );
