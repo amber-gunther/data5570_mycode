@@ -1,3 +1,4 @@
+import { scaleMacros } from '@/lib/nutrition';
 import { convertQuantity, unitsMatch } from '@/lib/units';
 import type { PantryItem } from '@/store/pantrySlice';
 import { isOnHand } from '@/store/pantrySlice';
@@ -104,6 +105,7 @@ export function scaleRecipe(recipe: Recipe, servings: number): Recipe {
   return {
     ...recipe,
     servings: next,
+    ...scaleMacros(recipe, factor),
     ingredients: recipe.ingredients.map((line) => {
       const qty = parseQty(line.quantity);
       return {

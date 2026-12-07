@@ -25,6 +25,10 @@ create table if not exists recipes (
   title text not null,
   notes text not null default '',
   servings integer not null default 1,
+  calories numeric(10, 1),
+  protein_g numeric(10, 1),
+  carbs_g numeric(10, 1),
+  fat_g numeric(10, 1),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { planCook } from '@/lib/matchPantry';
+import { formatMacros } from '@/lib/nutrition';
 import type { PantryItem } from '@/store/pantrySlice';
 import type { Recipe } from '@/store/recipesSlice';
 
@@ -27,6 +28,7 @@ export function RecipeRow({ recipe, pantryItems, onPress }: RecipeRowProps) {
         <Text style={styles.meta}>
           {recipe.servings} serving{recipe.servings === 1 ? '' : 's'} · {count}{' '}
           ingredient{count === 1 ? '' : 's'}
+          {formatMacros(recipe) ? ` · ${recipe.calories ?? '—'} kcal` : ''}
         </Text>
       </View>
       <Text style={cookStyle}>{cookLabel}</Text>

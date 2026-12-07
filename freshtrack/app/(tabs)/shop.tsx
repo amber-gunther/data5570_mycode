@@ -6,7 +6,8 @@ import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { UNIT_CHOICES } from '@/lib/units';
 import { localDateISO } from '@/lib/expiry';
-import { formatQty, parseQty } from '@/lib/matchPantry';
+import { formatQty, namesMatch, parseQty } from '@/lib/matchPantry';
+import { guessExpiry, guessStorageZone } from '@/lib/shelfLife';
 import { shopList, type ShopLine } from '@/lib/shopList';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { addItem, createPantryItem, isOnHand } from '@/store/pantrySlice';
@@ -61,7 +62,9 @@ export default function Shop() {
   const [keepOnHand, setKeepOnHand] = useState(false);
   const [inCart, setInCart] = useState<Record<string, boolean>>({});
   const [buyQty, setBuyQty] = useState<Record<string, string>>({});
+  const [skipped, setSkipped] = useState<Record<string, boolean>>({});
   const lineSignature = lines.map((line) => `${lineKey(line)}:${line.buy}`).join(';');
+  const visibleLines = lines.filter((line) => !skipped[lineKey(line)]);
 
   useEffect(() => {
     setInCart((prev) => {
@@ -120,15 +123,34 @@ export default function Shop() {
     return String(line.buy);
   }
 
+  function matchingThisTrip(line: ShopLine) {
+    return thisTrip.filter(
+      (extra) => namesMatch(extra.name, line.name) && extra.unit.toLowerCase() === line.unit.toLowerCase(),
+    );
+  }
+
+  function handleSkip(line: ShopLine) {
+    const key = lineKey(line);
+    setSkipped((prev) => ({ ...prev, [key]: true }));
+    setInCart((prev) => ({ ...prev, [key]: false }));
+    for (const extra of matchingThisTrip(line)) {
+      handleRemoveExtra(extra.id);
+    }
+  }
+
   function handleBought() {
-    const pantryWrites = lines.map((line) => {
+    const bought = visibleLines.filter((line) => inCart[lineKey(line)]);
+    const today = localDateISO();
+    const pantryWrites = bought.map((line) => {
+      const storage = guessStorageZone(line.name);
+      const guessed = guessExpiry(line.name, storage, today);
       const payload = {
         name: line.name,
         quantity: qtyToBuy(line),
         unit: line.unit,
-        storage_zone: 'pantry',
-        expiry_date: null as string | null,
-        bought_on: localDateISO(),
+        storage_zone: storage,
+        expiry_date: guessed?.date ?? null,
+        bought_on: today,
       };
       return dispatch(createPantryItem(payload))
         .unwrap()
@@ -137,8 +159,10 @@ export default function Shop() {
         });
     });
     Promise.all(pantryWrites).then(() => {
-      for (const extra of thisTrip) {
-        handleRemoveExtra(extra.id);
+      for (const line of bought) {
+        for (const extra of matchingThisTrip(line)) {
+          handleRemoveExtra(extra.id);
+        }
       }
       setInCart({});
       setBuyQty({});
@@ -146,7 +170,9 @@ export default function Shop() {
   }
 
   let emptyCopy = 'Select a recipe or add something to the list.';
-  if (selected.length > 0 || staples.length > 0) {
+  if (visibleLines.length === 0 && lines.length > 0) {
+    emptyCopy = 'Remaining Buy rows are skipped. Un-pick a recipe to drop recipe items for good.';
+  } else if (selected.length > 0 || staples.length > 0) {
     emptyCopy =
       thisTrip.length > 0
         ? 'You already have everything for the recipes and staples. One-off items still show above.'
@@ -162,7 +188,9 @@ export default function Shop() {
         <Text style={styles.lede}>
           Pick recipes, jot a one-off like an extra loaf of bread, or mark staples to keep on hand.
           Tick items as they go in the cart, and change the buy qty if you grab a different pack
-          size. I bought this still adds lots for every Buy row.
+          size. I bought this only adds ticked rows, with a guessed storage zone and expiry. Skip
+          if the store is out — typed this-trip extras leave the list; recipe lines stay until you
+          un-pick the recipe.
         </Text>
         {recipes.map((recipe) => {
           const on = selectedIds.includes(recipe.id);
@@ -225,10 +253,10 @@ export default function Shop() {
         ))}
 
         <Text style={styles.subheading}>Buy</Text>
-        {lines.length === 0 ? (
+        {visibleLines.length === 0 ? (
           <Text style={styles.empty}>{emptyCopy}</Text>
         ) : (
-          lines.map((line) => {
+          visibleLines.map((line) => {
             const key = lineKey(line);
             const checked = Boolean(inCart[key]);
             return (
@@ -262,13 +290,16 @@ export default function Shop() {
                     />
                     <Text style={styles.buyQtyLabel}>{line.unit}</Text>
                   </View>
+                  <Button title="Skip" onPress={() => handleSkip(line)} style={styles.skip} />
                 </View>
               </View>
             );
           })
         )}
-        {lines.length > 0 ? (
+        {visibleLines.some((line) => inCart[lineKey(line)]) ? (
           <Button title="I bought this (add lots)" onPress={handleBought} />
+        ) : visibleLines.length > 0 ? (
+          <Text style={styles.empty}>Tick what went in the cart, then add those lots.</Text>
         ) : null}
       </Container>
     </ScrollView>
@@ -388,6 +419,15 @@ const styles = StyleSheet.create({
     marginHorizontal: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
+  },
+  skip: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#9ca3af',
+    marginBottom: 0,
+    marginHorizontal: 0,
+    marginTop: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
   input: {
     borderColor: '#d1d5db',

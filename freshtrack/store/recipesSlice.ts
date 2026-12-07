@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 
+import { emptyMacros, type RecipeMacros } from '@/lib/nutrition';
 import { supabase, throwIfError } from '@/lib/supabase';
 
 export type RecipeIngredient = {
@@ -15,12 +16,16 @@ export type Recipe = {
   notes: string;
   servings: number;
   ingredients: RecipeIngredient[];
-};
+} & RecipeMacros;
 
 export type RecipeDraft = {
   title: string;
   notes: string;
   servings: number;
+  calories: string;
+  proteinG: string;
+  carbsG: string;
+  fatG: string;
   ingredients: { name: string; quantity: string; unit: string }[];
 };
 
@@ -30,6 +35,7 @@ export const demoRecipes: Recipe[] = [
     title: 'Scrambled eggs',
     notes: 'Beat eggs with a splash of milk and cook in a buttered pan.',
     servings: 1,
+    ...emptyMacros(),
     ingredients: [
       { id: 1, name: 'Eggs', quantity: '2', unit: 'count' },
       { id: 2, name: 'Milk', quantity: '0.25', unit: 'cup' },
@@ -40,6 +46,7 @@ export const demoRecipes: Recipe[] = [
     title: 'Peanut butter and jelly sandwich',
     notes: 'Spread peanut butter and jelly on bread, then close the sandwich.',
     servings: 1,
+    ...emptyMacros(),
     ingredients: [
       { id: 3, name: 'Bread', quantity: '2', unit: 'slices' },
       { id: 4, name: 'Peanut butter', quantity: '2', unit: 'Tbsp' },
@@ -47,6 +54,33 @@ export const demoRecipes: Recipe[] = [
     ],
   },
 ];
+
+function parseMacro(value: unknown) {
+  if (value === null || value === undefined || value === '') {
+    return null;
+  }
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function macrosFromDraft(draft: RecipeDraft): RecipeMacros {
+  return {
+    calories: parseMacro(draft.calories),
+    proteinG: parseMacro(draft.proteinG),
+    carbsG: parseMacro(draft.carbsG),
+    fatG: parseMacro(draft.fatG),
+  };
+}
+
+function macrosPayload(draft: RecipeDraft) {
+  const macros = macrosFromDraft(draft);
+  return {
+    calories: macros.calories,
+    protein_g: macros.proteinG,
+    carbs_g: macros.carbsG,
+    fat_g: macros.fatG,
+  };
+}
 
 function parseRecipe(row: unknown): Recipe {
   const item = row as Record<string, unknown>;
@@ -56,6 +90,10 @@ function parseRecipe(row: unknown): Recipe {
     title: String(item.title ?? 'Untitled recipe'),
     notes: String(item.notes ?? ''),
     servings: Number(item.servings ?? 1),
+    calories: parseMacro(item.calories),
+    proteinG: parseMacro(item.protein_g ?? item.proteinG),
+    carbsG: parseMacro(item.carbs_g ?? item.carbsG),
+    fatG: parseMacro(item.fat_g ?? item.fatG),
     ingredients: rawIngredients.map((line, index) => {
       const ingredient = line as Record<string, unknown>;
       return {
@@ -89,35 +127,53 @@ const initialState: RecipesState = {
   nextLocalId: 500,
 };
 
-const RECIPE_SELECT = 'id, title, notes, servings, ingredients:recipe_ingredients(id, name, quantity, unit)';
+const RECIPE_SELECT =
+  'id, title, notes, servings, calories, protein_g, carbs_g, fat_g, ingredients:recipe_ingredients(id, name, quantity, unit)';
+const RECIPE_SELECT_BASIC = 'id, title, notes, servings, ingredients:recipe_ingredients(id, name, quantity, unit)';
 
 async function loadRecipe(id: number) {
-  const { data, error } = await supabase.from('recipes').select(RECIPE_SELECT).eq('id', id).single();
-  throwIfError(error);
-  return parseRecipe(data);
+  const full = await supabase.from('recipes').select(RECIPE_SELECT).eq('id', id).single();
+  if (!full.error) {
+    return parseRecipe(full.data);
+  }
+  const basic = await supabase.from('recipes').select(RECIPE_SELECT_BASIC).eq('id', id).single();
+  throwIfError(basic.error);
+  return parseRecipe(basic.data);
 }
 
 export const fetchRecipes = createAsyncThunk('recipes/fetch', async () => {
-  const { data, error } = await supabase.from('recipes').select(RECIPE_SELECT);
-  throwIfError(error);
-  return parseRecipes(data ?? []);
+  const full = await supabase.from('recipes').select(RECIPE_SELECT);
+  if (!full.error) {
+    return parseRecipes(full.data ?? []);
+  }
+  const basic = await supabase.from('recipes').select(RECIPE_SELECT_BASIC);
+  throwIfError(basic.error);
+  return parseRecipes(basic.data ?? []);
 });
 
 export const createRecipe = createAsyncThunk('recipes/create', async (draft: RecipeDraft) => {
-  const { data: created, error: createError } = await supabase
+  const base = {
+    title: draft.title,
+    notes: draft.notes,
+    servings: draft.servings,
+  };
+  let created = await supabase
     .from('recipes')
-    .insert({
-      title: draft.title,
-      notes: draft.notes,
-      servings: draft.servings,
-    })
+    .insert({ ...base, ...macrosPayload(draft) })
     .select('id')
     .single();
-  throwIfError(createError);
+  if (created.error) {
+    created = await supabase.from('recipes').insert(base).select('id').single();
+  }
+  throwIfError(created.error);
+  if (!created.data) {
+    throw new Error('Recipe was not created.');
+  }
+  const recipeId = created.data.id;
   const lines = draft.ingredients
     .filter((line) => line.name.trim())
     .map((line) => ({
-      recipe_id: created.id,
+      recipe_id: recipeId,
       name: line.name.trim(),
       quantity: line.quantity || '1',
       unit: line.unit || 'count',
@@ -126,20 +182,23 @@ export const createRecipe = createAsyncThunk('recipes/create', async (draft: Rec
     const { error: lineError } = await supabase.from('recipe_ingredients').insert(lines);
     throwIfError(lineError);
   }
-  return loadRecipe(created.id);
+  return loadRecipe(recipeId);
 });
 
 export const updateRecipe = createAsyncThunk(
   'recipes/update',
   async ({ id, draft }: { id: number; draft: RecipeDraft }) => {
-    const { error: updateError } = await supabase
-      .from('recipes')
-      .update({
-        title: draft.title,
-        notes: draft.notes,
-        servings: draft.servings,
-      })
-      .eq('id', id);
+    const base = {
+      title: draft.title,
+      notes: draft.notes,
+      servings: draft.servings,
+    };
+    let updateError = (
+      await supabase.from('recipes').update({ ...base, ...macrosPayload(draft) }).eq('id', id)
+    ).error;
+    if (updateError) {
+      updateError = (await supabase.from('recipes').update(base).eq('id', id)).error;
+    }
     throwIfError(updateError);
     const { error: deleteError } = await supabase.from('recipe_ingredients').delete().eq('recipe_id', id);
     throwIfError(deleteError);
@@ -156,6 +215,21 @@ export const updateRecipe = createAsyncThunk(
       throwIfError(lineError);
     }
     return loadRecipe(id);
+  },
+);
+
+export const patchRecipeMacros = createAsyncThunk(
+  'recipes/patchMacros',
+  async ({ id, macros }: { id: number; macros: RecipeMacros }) => {
+    const payload = {
+      calories: macros.calories,
+      protein_g: macros.proteinG,
+      carbs_g: macros.carbsG,
+      fat_g: macros.fatG,
+    };
+    const { error } = await supabase.from('recipes').update(payload).eq('id', id);
+    throwIfError(error);
+    return { id, macros };
   },
 );
 
@@ -186,6 +260,7 @@ const recipesSlice = createSlice({
         title: action.payload.title,
         notes: action.payload.notes,
         servings: action.payload.servings,
+        ...macrosFromDraft(action.payload),
         ingredients: action.payload.ingredients.map((line, index) => ({
           id: state.nextLocalId * 10 + index,
           ...line,
@@ -204,11 +279,19 @@ const recipesSlice = createSlice({
         title: action.payload.draft.title,
         notes: action.payload.draft.notes,
         servings: action.payload.draft.servings,
+        ...macrosFromDraft(action.payload.draft),
         ingredients: action.payload.draft.ingredients.map((line, lineIndex) => ({
           id: action.payload.id * 10 + lineIndex,
           ...line,
         })),
       };
+    },
+    setRecipeMacrosLocal(state, action: PayloadAction<{ id: number; macros: RecipeMacros }>) {
+      const index = state.items.findIndex((row) => row.id === action.payload.id);
+      if (index < 0) {
+        return;
+      }
+      state.items[index] = { ...state.items[index], ...action.payload.macros };
     },
     removeRecipeLocal(state, action: PayloadAction<number>) {
       state.items = state.items.filter((row) => row.id !== action.payload);
@@ -237,6 +320,12 @@ const recipesSlice = createSlice({
           state.items[index] = action.payload;
         }
       })
+      .addCase(patchRecipeMacros.fulfilled, (state, action) => {
+        const index = state.items.findIndex((row) => row.id === action.payload.id);
+        if (index >= 0) {
+          state.items[index] = { ...state.items[index], ...action.payload.macros };
+        }
+      })
       .addCase(deleteRecipe.fulfilled, (state, action) => {
         state.items = state.items.filter((row) => row.id !== action.payload);
         state.selectedIds = state.selectedIds.filter((id) => id !== action.payload);
@@ -249,6 +338,7 @@ export const {
   toggleSelected,
   addRecipeLocal,
   replaceRecipeLocal,
+  setRecipeMacrosLocal,
   removeRecipeLocal,
 } = recipesSlice.actions;
 export default recipesSlice.reducer;

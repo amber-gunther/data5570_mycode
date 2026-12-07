@@ -5,12 +5,17 @@ import { Stack, useRouter } from 'expo-router';
 import { Container } from '@/components/Container';
 import { RecipeForm } from '@/components/RecipeForm';
 import { useAppDispatch } from '@/store/hooks';
+import { ensureRecipeMacros } from '@/lib/nutrition';
 import { addRecipeLocal, createRecipe, type RecipeDraft } from '@/store/recipesSlice';
 
 const emptyDraft: RecipeDraft = {
   title: '',
   notes: '',
   servings: 1,
+  calories: '',
+  proteinG: '',
+  carbsG: '',
+  fatG: '',
   ingredients: [{ name: '', quantity: '', unit: 'count' }],
 };
 
@@ -26,13 +31,15 @@ export default function NewRecipe() {
       return;
     }
     const payload = { ...draft, title, ingredients };
-    dispatch(createRecipe(payload))
+    ensureRecipeMacros(payload).then((withMacros) => {
+    dispatch(createRecipe(withMacros))
       .unwrap()
       .then((recipe) => router.replace(`/recipe/${recipe.id}`))
       .catch(() => {
-        dispatch(addRecipeLocal(payload));
+        dispatch(addRecipeLocal(withMacros));
         router.back();
       });
+    });
   }
 
   return (

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Container } from '@/components/Container';
 import { RecipeForm } from '@/components/RecipeForm';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { ensureRecipeMacros } from '@/lib/nutrition';
 import { replaceRecipeLocal, updateRecipe, type RecipeDraft } from '@/store/recipesSlice';
 
 export default function EditRecipe() {
@@ -21,6 +22,10 @@ export default function EditRecipe() {
           title: recipe.title,
           notes: recipe.notes,
           servings: recipe.servings,
+          calories: recipe.calories === null ? '' : String(recipe.calories),
+          proteinG: recipe.proteinG === null ? '' : String(recipe.proteinG),
+          carbsG: recipe.carbsG === null ? '' : String(recipe.carbsG),
+          fatG: recipe.fatG === null ? '' : String(recipe.fatG),
           ingredients: recipe.ingredients.map((line) => ({
             name: line.name,
             quantity: line.quantity,
@@ -31,6 +36,10 @@ export default function EditRecipe() {
           title: '',
           notes: '',
           servings: 1,
+          calories: '',
+          proteinG: '',
+          carbsG: '',
+          fatG: '',
           ingredients: [{ name: '', quantity: '', unit: 'count' }],
         },
   );
@@ -45,13 +54,15 @@ export default function EditRecipe() {
       return;
     }
     const payload = { ...draft, title, ingredients };
-    dispatch(updateRecipe({ id: recipe.id, draft: payload }))
+    ensureRecipeMacros(payload).then((withMacros) => {
+    dispatch(updateRecipe({ id: recipe.id, draft: withMacros }))
       .unwrap()
       .then(() => router.back())
       .catch(() => {
-        dispatch(replaceRecipeLocal({ id: recipe.id, draft: payload }));
+        dispatch(replaceRecipeLocal({ id: recipe.id, draft: withMacros }));
         router.back();
       });
+    });
   }
 
   return (

@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Container } from '@/components/Container';
 import { planCook, scaleRecipe } from '@/lib/matchPantry';
+import { estimateRecipeMacros, formatMacros, macrosAreBlank } from '@/lib/nutrition';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import {
   cookRecipeOnServer,
@@ -14,7 +15,12 @@ import {
   useIngredients,
 } from '@/store/pantrySlice';
 import { supabase } from '@/lib/supabase';
-import { deleteRecipe, removeRecipeLocal } from '@/store/recipesSlice';
+import {
+  deleteRecipe,
+  patchRecipeMacros,
+  removeRecipeLocal,
+  setRecipeMacrosLocal,
+} from '@/store/recipesSlice';
 
 export async function generateStaticParams(): Promise<{ id: string }[]> {
   const { data } = await supabase.from('recipes').select('id');
@@ -41,6 +47,28 @@ export default function RecipeDetails() {
       setCookServings(recipe.servings);
     }
   }, [recipe?.id, recipe?.servings]);
+
+  useEffect(() => {
+    if (!recipe || !macrosAreBlank(recipe)) {
+      return;
+    }
+    let cancelled = false;
+    estimateRecipeMacros(recipe)
+      .then((macros) => {
+        if (cancelled || macrosAreBlank(macros)) {
+          return;
+        }
+        dispatch(patchRecipeMacros({ id: recipe.id, macros }))
+          .unwrap()
+          .catch(() => {
+            dispatch(setRecipeMacrosLocal({ id: recipe.id, macros }));
+          });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, recipe?.id]);
 
   function handleMadeThis() {
     if (!plan?.ok) {
@@ -106,6 +134,15 @@ export default function RecipeDetails() {
                   style={styles.step}
                 />
               </View>
+              {formatMacros(scaled ?? recipe) ? (
+                <>
+                  <Text style={styles.label}>Macros</Text>
+                  <Text style={styles.notes}>
+                    {formatMacros(scaled ?? recipe)}
+                    {cookServings !== recipe.servings ? ' for this serving count' : ' per serving'}
+                  </Text>
+                </>
+              ) : null}
               {recipe.notes ? (
                 <>
                   <Text style={styles.label}>Notes</Text>

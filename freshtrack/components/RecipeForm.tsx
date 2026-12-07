@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { ChipPicker } from '@/components/ChipPicker';
+import { estimateRecipeMacros, macrosAreBlank } from '@/lib/nutrition';
 import { UNIT_CHOICES } from '@/lib/units';
 import type { RecipeDraft } from '@/store/recipesSlice';
 
@@ -13,8 +15,35 @@ type RecipeFormProps = {
 };
 
 export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFormProps) {
+  const [estimating, setEstimating] = useState(false);
+  const [estimateNote, setEstimateNote] = useState('');
+
   function setField<K extends keyof RecipeDraft>(key: K, value: RecipeDraft[K]) {
     onChange({ ...draft, [key]: value });
+  }
+
+  async function handleEstimate() {
+    setEstimating(true);
+    setEstimateNote('');
+    try {
+      const macros = await estimateRecipeMacros(draft);
+      if (macrosAreBlank(macros)) {
+        setEstimateNote('USDA did not return macros for these ingredients. Type them in.');
+        return;
+      }
+      onChange({
+        ...draft,
+        calories: macros.calories === null ? '' : String(macros.calories),
+        proteinG: macros.proteinG === null ? '' : String(macros.proteinG),
+        carbsG: macros.carbsG === null ? '' : String(macros.carbsG),
+        fatG: macros.fatG === null ? '' : String(macros.fatG),
+      });
+      setEstimateNote('Filled from USDA FoodData Central. Edit any number before saving.');
+    } catch {
+      setEstimateNote('USDA lookup failed. You can still type macros.');
+    } finally {
+      setEstimating(false);
+    }
   }
 
   function setIngredient(index: number, field: 'name' | 'quantity' | 'unit', value: string) {
@@ -60,6 +89,48 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
         value={draft.notes}
         onChangeText={(value) => setField('notes', value)}
       />
+      <Text style={styles.subheading}>Macros per serving</Text>
+      <Text style={styles.hint}>
+        Leave blank and we estimate from USDA when you save, or fill them yourself.
+      </Text>
+      <View style={styles.row}>
+        <TextInput
+          style={[styles.input, styles.half]}
+          placeholder="kcal"
+          keyboardType="numeric"
+          value={draft.calories}
+          onChangeText={(value) => setField('calories', value)}
+        />
+        <TextInput
+          style={[styles.input, styles.half]}
+          placeholder="protein g"
+          keyboardType="numeric"
+          value={draft.proteinG}
+          onChangeText={(value) => setField('proteinG', value)}
+        />
+      </View>
+      <View style={styles.row}>
+        <TextInput
+          style={[styles.input, styles.half]}
+          placeholder="carbs g"
+          keyboardType="numeric"
+          value={draft.carbsG}
+          onChangeText={(value) => setField('carbsG', value)}
+        />
+        <TextInput
+          style={[styles.input, styles.half]}
+          placeholder="fat g"
+          keyboardType="numeric"
+          value={draft.fatG}
+          onChangeText={(value) => setField('fatG', value)}
+        />
+      </View>
+      <Button
+        title={estimating ? 'Estimating…' : 'Estimate from USDA'}
+        onPress={handleEstimate}
+        disabled={estimating}
+      />
+      {estimateNote ? <Text style={styles.hint}>{estimateNote}</Text> : null}
       <Text style={styles.subheading}>Ingredients</Text>
       {draft.ingredients.map((line, index) => (
         <View key={index} style={styles.ingredient}>
@@ -107,6 +178,12 @@ const styles = StyleSheet.create({
   notes: {
     minHeight: 80,
     textAlignVertical: 'top',
+  },
+  hint: {
+    color: '#4b5563',
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 10,
   },
   subheading: {
     fontSize: 16,
