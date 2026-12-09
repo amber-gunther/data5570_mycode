@@ -117,6 +117,7 @@ type RecipesState = {
   items: Recipe[];
   status: 'idle' | 'ready';
   selectedIds: number[];
+  shopServings: Record<number, number>;
   nextLocalId: number;
 };
 
@@ -124,6 +125,7 @@ const initialState: RecipesState = {
   items: [],
   status: 'idle',
   selectedIds: [],
+  shopServings: {},
   nextLocalId: 500,
 };
 
@@ -250,9 +252,16 @@ const recipesSlice = createSlice({
     toggleSelected(state, action: PayloadAction<number>) {
       if (state.selectedIds.includes(action.payload)) {
         state.selectedIds = state.selectedIds.filter((id) => id !== action.payload);
+        delete state.shopServings[action.payload];
       } else {
         state.selectedIds.push(action.payload);
       }
+    },
+    selectRecipe(state, action: PayloadAction<{ id: number; servings: number }>) {
+      if (!state.selectedIds.includes(action.payload.id)) {
+        state.selectedIds.push(action.payload.id);
+      }
+      state.shopServings[action.payload.id] = Math.max(1, action.payload.servings);
     },
     addRecipeLocal(state, action: PayloadAction<RecipeDraft>) {
       state.items.unshift({
@@ -296,6 +305,7 @@ const recipesSlice = createSlice({
     removeRecipeLocal(state, action: PayloadAction<number>) {
       state.items = state.items.filter((row) => row.id !== action.payload);
       state.selectedIds = state.selectedIds.filter((id) => id !== action.payload);
+      delete state.shopServings[action.payload];
     },
   },
   extraReducers: (builder) => {
@@ -329,6 +339,7 @@ const recipesSlice = createSlice({
       .addCase(deleteRecipe.fulfilled, (state, action) => {
         state.items = state.items.filter((row) => row.id !== action.payload);
         state.selectedIds = state.selectedIds.filter((id) => id !== action.payload);
+        delete state.shopServings[action.payload];
       });
   },
 });
@@ -336,6 +347,7 @@ const recipesSlice = createSlice({
 export const {
   setRecipes,
   toggleSelected,
+  selectRecipe,
   addRecipeLocal,
   replaceRecipeLocal,
   setRecipeMacrosLocal,

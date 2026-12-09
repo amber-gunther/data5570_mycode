@@ -53,6 +53,7 @@ const COUNT_ALIASES = new Set([
 ]);
 
 export const UNIT_CHOICES = [
+  'each',
   'count',
   'slices',
   'cup',

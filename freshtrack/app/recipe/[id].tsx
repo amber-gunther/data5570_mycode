@@ -19,6 +19,7 @@ import {
   deleteRecipe,
   patchRecipeMacros,
   removeRecipeLocal,
+  selectRecipe,
   setRecipeMacrosLocal,
 } from '@/store/recipesSlice';
 
@@ -37,6 +38,7 @@ export default function RecipeDetails() {
   const recipe = useAppSelector((state) =>
     state.recipes.items.find((row) => row.id === recipeId),
   );
+  const onShopList = useAppSelector((state) => state.recipes.selectedIds.includes(recipeId));
   const [cookServings, setCookServings] = useState(1);
   const [message, setMessage] = useState('');
   const scaled = recipe ? scaleRecipe(recipe, cookServings) : null;
@@ -175,6 +177,13 @@ export default function RecipeDetails() {
                 );
               })}
               <View style={styles.actions}>
+                <Button
+                  title={onShopList ? 'On shopping list' : 'Add to shopping list'}
+                  onPress={() => {
+                    dispatch(selectRecipe({ id: recipe.id, servings: cookServings }));
+                    router.push('/shop');
+                  }}
+                />
                 <Button
                   title="I made this"
                   disabled={!plan?.ok}

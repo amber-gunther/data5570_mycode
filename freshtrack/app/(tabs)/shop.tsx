@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { UNIT_CHOICES } from '@/lib/units';
-import { formatQty, namesMatch, parseQty } from '@/lib/matchPantry';
+import { formatQty, namesMatch, parseQty, scaleRecipe } from '@/lib/matchPantry';
 import { guessStorageZone } from '@/lib/shelfLife';
 import { shopList, type ShopLine } from '@/lib/shopList';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -50,20 +50,24 @@ export default function Shop() {
   const router = useRouter();
   const recipes = useAppSelector((state) => state.recipes.items);
   const selectedIds = useAppSelector((state) => state.recipes.selectedIds);
+  const shopServings = useAppSelector((state) => state.recipes.shopServings);
   const extras = useAppSelector((state) => state.shopExtras.items);
   const pantryAll = useAppSelector((state) => state.pantry.items);
   const pantryItems = pantryAll.filter(isOnHand);
-  const selected = recipes.filter((recipe) => selectedIds.includes(recipe.id));
+  const selected = recipes
+    .filter((recipe) => selectedIds.includes(recipe.id))
+    .map((recipe) => scaleRecipe(recipe, shopServings[recipe.id] ?? recipe.servings));
   const lines = shopList(selected, pantryItems, extras);
   const thisTrip = extras.filter((extra) => !extra.keepOnHand);
   const staples = extras.filter((extra) => extra.keepOnHand);
 
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('');
-  const [unit, setUnit] = useState('count');
+  const [unit, setUnit] = useState('each');
   const [keepOnHand, setKeepOnHand] = useState(false);
   const [inCart, setInCart] = useState<Record<string, boolean>>({});
   const [buyQty, setBuyQty] = useState<Record<string, string>>({});
+  const [buyUnit, setBuyUnit] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<Record<string, boolean>>({});
   const lineSignature = lines.map((line) => `${lineKey(line)}:${line.buy}`).join(';');
   const visibleLines = lines.filter((line) => !skipped[lineKey(line)]);
@@ -82,6 +86,14 @@ export default function Shop() {
       for (const line of lines) {
         const key = lineKey(line);
         next[key] = prev[key] ?? String(line.buy);
+      }
+      return next;
+    });
+    setBuyUnit((prev) => {
+      const next: Record<string, string> = {};
+      for (const line of lines) {
+        const key = lineKey(line);
+        next[key] = prev[key] ?? line.unit;
       }
       return next;
     });
@@ -105,7 +117,7 @@ export default function Shop() {
       });
     setName('');
     setQuantity('');
-    setUnit('count');
+    setUnit('each');
     setKeepOnHand(false);
   }
 
@@ -125,10 +137,13 @@ export default function Shop() {
     return String(line.buy);
   }
 
+  function unitToBuy(line: ShopLine) {
+    const typed = (buyUnit[lineKey(line)] ?? '').trim();
+    return typed || line.unit;
+  }
+
   function matchingThisTrip(line: ShopLine) {
-    return thisTrip.filter(
-      (extra) => namesMatch(extra.name, line.name) && extra.unit.toLowerCase() === line.unit.toLowerCase(),
-    );
+    return thisTrip.filter((extra) => namesMatch(extra.name, line.name));
   }
 
   function handleSkip(line: ShopLine) {
@@ -150,7 +165,7 @@ export default function Shop() {
         bought.map((line) => ({
           name: line.name,
           quantity: qtyToBuy(line),
-          unit: line.unit,
+          unit: unitToBuy(line),
           place: guessStorageZone(line.name),
           extraIds: matchingThisTrip(line).map((extra) => extra.id),
         })),
@@ -178,11 +193,9 @@ export default function Shop() {
         <Text style={styles.heading}>Shopping list</Text>
         <Text style={styles.lede}>
           Pick recipes, jot a one-off like an extra loaf of bread, or mark staples to keep on hand.
-          Tick items as they go in the cart, and change the buy qty if you grab a different pack
-          size. I bought this opens Put away so you can see fridge vs pantry before lots are saved.
-          Skip
-          if the store is out — typed this-trip extras leave the list; recipe lines stay until you
-          un-pick the recipe.
+          Tick items as they go in the cart. Recipes seed the Buy list; change the pack size and
+          unit to whatever is on the shelf (2 Tbsp of peanut butter can become 40 oz). Use each for
+          bananas and other whole foods. I bought this opens Put away. Skip if the store is out.
         </Text>
         {recipes.map((recipe) => {
           const on = selectedIds.includes(recipe.id);
@@ -280,8 +293,12 @@ export default function Shop() {
                         setBuyQty((prev) => ({ ...prev, [key]: value }))
                       }
                     />
-                    <Text style={styles.buyQtyLabel}>{line.unit}</Text>
                   </View>
+                  <ChipPicker
+                    value={buyUnit[key] ?? line.unit}
+                    options={UNIT_CHOICES}
+                    onChange={(value) => setBuyUnit((prev) => ({ ...prev, [key]: value }))}
+                  />
                   <Button title="Skip" onPress={() => handleSkip(line)} style={styles.skip} />
                 </View>
               </View>
