@@ -40,7 +40,7 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
       });
       setEstimateNote('Filled from USDA FoodData Central. Edit any number before saving.');
     } catch {
-      setEstimateNote('USDA lookup failed. You can still type macros.');
+      setEstimateNote('Estimate failed. You can still type macros.');
     } finally {
       setEstimating(false);
     }
@@ -91,7 +91,8 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
       />
       <Text style={styles.subheading}>Macros per serving</Text>
       <Text style={styles.hint}>
-        Leave blank and we estimate from USDA when you save, or fill them yourself.
+        Leave blank and we estimate from USDA amounts plus the cooking steps in notes, or fill
+        them yourself.
       </Text>
       <View style={styles.row}>
         <TextInput

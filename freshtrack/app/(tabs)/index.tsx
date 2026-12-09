@@ -83,9 +83,10 @@ export default function Home() {
             onPress={() => setPanel((value) => (value ? null : 'menu'))}
             style={styles.menuButton}
             accessibilityRole="button"
-            accessibilityLabel="Add menu"
+            accessibilityLabel="Add items"
           >
             <Text style={styles.menuIcon}>☰</Text>
+            <Text style={styles.menuLabel}>Add</Text>
           </Pressable>
         </View>
         {panel === 'menu' ? (
@@ -201,13 +202,19 @@ const styles = StyleSheet.create({
     borderColor: '#d1d5db',
     borderRadius: 10,
     borderWidth: 1,
+    flexDirection: 'row',
+    gap: 6,
     height: 40,
     justifyContent: 'center',
-    width: 40,
+    paddingHorizontal: 10,
   },
   menuIcon: {
-    fontSize: 22,
-    lineHeight: 24,
+    fontSize: 20,
+    lineHeight: 22,
+  },
+  menuLabel: {
+    fontSize: 15,
+    fontWeight: '600',
   },
   menu: {
     backgroundColor: '#f9fafb',
