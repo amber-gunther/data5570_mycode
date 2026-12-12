@@ -55,13 +55,18 @@ const COUNT_ALIASES = new Set([
 export const UNIT_CHOICES = [
   'each',
   'count',
+  'clove',
   'slices',
-  'cup',
-  'Tbsp',
+  'pinch',
   'tsp',
+  'Tbsp',
+  'cup',
+  'pint',
+  'ml',
   'oz',
   'lb',
   'g',
+  'can',
   'gallon',
 ];
 

@@ -6,14 +6,8 @@ import { Button } from '@/components/Button';
 import { ChipPicker } from '@/components/ChipPicker';
 import { Container } from '@/components/Container';
 import { RecipeForm } from '@/components/RecipeForm';
-import {
-  catalogFacets,
-  fetchCatalog,
-  filterCatalog,
-  lookupMeal,
-  MEAT_FILTERS,
-  type MealSearchHit,
-} from '@/lib/mealdb';
+import { catalogFacets, filterCatalog, MEAT_FILTERS, type MealSearchHit } from '@/lib/mealdb';
+import { hasSpoonacularKey, lookupOnlineRecipe, searchRecipes } from '@/lib/recipeSearch';
 import {
   cookingAdjustment,
   ensureRecipeMacros,
@@ -48,7 +42,7 @@ export default function NewRecipe() {
   const [meat, setMeat] = useState('Any');
   const [category, setCategory] = useState('Any');
   const [area, setArea] = useState('Any');
-  const [catalog, setCatalog] = useState<MealSearchHit[]>([]);
+  const [hits, setHits] = useState<MealSearchHit[]>([]);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,35 +72,48 @@ export default function NewRecipe() {
     if (step !== 'search') {
       return;
     }
+    const q = query.trim();
+    if (q.length < 2) {
+      setHits([]);
+      setBusy(false);
+      setStatus('');
+      return;
+    }
     let cancelled = false;
     setBusy(true);
     setStatus('');
-    fetchCatalog()
-      .then((items) => {
-        if (!cancelled) {
-          setCatalog(items);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatus('Could not load the catalog. Try again.');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setBusy(false);
-        }
-      });
+    const timer = setTimeout(() => {
+      searchRecipes(q)
+        .then((items) => {
+          if (cancelled) {
+            return;
+          }
+          setHits(items);
+          setStatus(items.length === 0 ? 'No recipes matched that search.' : '');
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setHits([]);
+            setStatus('Could not search right now. Try again.');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setBusy(false);
+          }
+        });
+    }, 400);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
-  }, [step]);
+  }, [step, query]);
 
   const filtered = useMemo(
-    () => filterCatalog(catalog, { query, meat, category, area }),
-    [catalog, query, meat, category, area],
+    () => filterCatalog(hits, { query: '', meat, category, area }),
+    [hits, meat, category, area],
   );
-  const facets = useMemo(() => catalogFacets(catalog), [catalog]);
+  const facets = useMemo(() => catalogFacets(hits), [hits]);
   const filterSummary = [meat !== 'Any' ? meat : '', category !== 'Any' ? category : '', area !== 'Any' ? area : '']
     .filter(Boolean)
     .join(' · ');
@@ -148,7 +155,7 @@ export default function NewRecipe() {
     setBusy(true);
     setStatus('');
     try {
-      const found = await lookupMeal(id);
+      const found = await lookupOnlineRecipe(id);
       setDraft(found);
       setStep('preview');
     } catch {
@@ -173,7 +180,8 @@ export default function NewRecipe() {
           {step === 'choose' ? (
             <>
               <Text style={styles.lede}>
-                Search an online catalog, or type a recipe you already know.
+                Search online (TheMealDB and, if configured, Spoonacular), or type a recipe you
+                already know.
               </Text>
               <Button title="Search online" onPress={() => setStep('search')} />
               <View style={styles.gap} />
@@ -222,8 +230,12 @@ export default function NewRecipe() {
                 </Pressable>
               </View>
               <Text style={styles.lede}>
-                Browse recipes, or tap Filter for meat, kind, or cuisine. This catalog does not
-                list cook time or calories; we estimate those when you preview a recipe.
+                Type a dish or ingredient to search TheMealDB
+                {hasSpoonacularKey() ? ' and Spoonacular' : ''}. Tap Filter to narrow this page of
+                results. We estimate calories when you preview.
+                {hasSpoonacularKey()
+                  ? ''
+                  : ' Spoonacular is not configured yet, so this search is TheMealDB only.'}
               </Text>
               <TextInput
                 style={styles.input}
@@ -253,20 +265,22 @@ export default function NewRecipe() {
               ) : filterSummary ? (
                 <Text style={styles.filterSummary}>Filters: {filterSummary}</Text>
               ) : null}
-              {busy && catalog.length === 0 ? (
-                <Text style={styles.status}>Loading the catalog…</Text>
+              {query.trim().length < 2 ? (
+                <Text style={styles.status}>Type at least two letters to search.</Text>
+              ) : busy ? (
+                <Text style={styles.status}>Searching…</Text>
               ) : null}
               {status ? <Text style={styles.status}>{status}</Text> : null}
-              {catalog.length > 0 ? (
+              {hits.length > 0 ? (
                 <Text style={styles.count}>
-                  {filtered.length} of {catalog.length} recipes
+                  {filtered.length} of {hits.length} matches
                 </Text>
               ) : null}
               {filtered.slice(0, shown).map((hit) => (
                 <View key={hit.id} style={styles.hit}>
                   <Text style={styles.hitTitle}>{hit.title}</Text>
                   <Text style={styles.hitMeta}>
-                    {[hit.area, hit.category].filter(Boolean).join(' · ')}
+                    {[hit.source, hit.area, hit.category].filter(Boolean).join(' · ')}
                   </Text>
                   <Button
                     title="Preview"
@@ -283,15 +297,22 @@ export default function NewRecipe() {
                   style={styles.more}
                 />
               ) : null}
-              {status && catalog.length === 0 ? (
+              {status && hits.length === 0 && query.trim().length >= 2 && !busy ? (
                 <Button
                   title="Try again"
                   onPress={() => {
+                    const q = query.trim();
                     setStatus('');
                     setBusy(true);
-                    fetchCatalog()
-                      .then(setCatalog)
-                      .catch(() => setStatus('Could not load the catalog. Try again.'))
+                    searchRecipes(q)
+                      .then((items) => {
+                        setHits(items);
+                        setStatus(items.length === 0 ? 'No recipes matched that search.' : '');
+                      })
+                      .catch(() => {
+                        setHits([]);
+                        setStatus('Could not search right now. Try again.');
+                      })
                       .finally(() => setBusy(false));
                   }}
                 />

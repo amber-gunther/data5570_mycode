@@ -1,4 +1,3 @@
-import { UNIT_CHOICES } from '@/lib/units';
 import type { RecipeDraft } from '@/store/recipesSlice';
 
 const MEALDB = 'https://www.themealdb.com/api/json/v1/1';
@@ -9,6 +8,7 @@ export type MealSearchHit = {
   category: string;
   area: string;
   ingredients: string;
+  source: string;
 };
 
 export const MEAT_FILTERS = [
@@ -55,8 +55,6 @@ const MEAT_WORDS: Record<string, string[]> = {
 
 const ALL_MEAT_WORDS = Object.values(MEAT_WORDS).flat();
 
-const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
-
 type MealDbMeal = {
   idMeal?: string;
   strMeal?: string;
@@ -64,10 +62,11 @@ type MealDbMeal = {
   strArea?: string;
   strCountry?: string;
   strInstructions?: string;
+  strSource?: string;
+  strYoutube?: string;
   [key: string]: string | undefined;
 };
 
-let catalogPromise: Promise<MealSearchHit[]> | null = null;
 const mealCache = new Map<string, MealDbMeal>();
 
 const UNICODE_FRACTION: Record<string, number> = {
@@ -87,16 +86,19 @@ const UNIT_ALIASES: Record<string, string> = {
   teaspoons: 'tsp',
   tsp: 'tsp',
   tsps: 'tsp',
+  teasp: 'tsp',
   tablespoon: 'Tbsp',
   tablespoons: 'Tbsp',
   tbsp: 'Tbsp',
   tbsps: 'Tbsp',
   tbs: 'Tbsp',
+  tblsp: 'Tbsp',
   cup: 'cup',
   cups: 'cup',
   ounce: 'oz',
   ounces: 'oz',
   oz: 'oz',
+  floz: 'oz',
   pound: 'lb',
   pounds: 'lb',
   lb: 'lb',
@@ -104,15 +106,68 @@ const UNIT_ALIASES: Record<string, string> = {
   gram: 'g',
   grams: 'g',
   g: 'g',
+  kilogram: 'g',
+  kilograms: 'g',
+  kg: 'g',
+  milliliter: 'ml',
+  milliliters: 'ml',
+  millilitre: 'ml',
+  millilitres: 'ml',
+  ml: 'ml',
+  liter: 'ml',
+  liters: 'ml',
+  litre: 'ml',
+  litres: 'ml',
+  l: 'ml',
+  pint: 'pint',
+  pints: 'pint',
   gallon: 'gallon',
   gallons: 'gallon',
   slice: 'slices',
   slices: 'slices',
+  clove: 'clove',
+  cloves: 'clove',
+  pinch: 'pinch',
+  pinches: 'pinch',
+  dash: 'pinch',
+  can: 'can',
+  cans: 'can',
+  tin: 'can',
+  tins: 'can',
   each: 'each',
   count: 'count',
+  piece: 'each',
+  pieces: 'each',
+  whole: 'each',
 };
 
-const UNIT_SET = new Set(UNIT_CHOICES.map((unit) => unit.toLowerCase()));
+export function formatAmount(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) {
+    return '1';
+  }
+  const fractions: [number, number][] = [
+    [1, 8],
+    [1, 4],
+    [1, 3],
+    [3, 8],
+    [1, 2],
+    [5, 8],
+    [2, 3],
+    [3, 4],
+    [7, 8],
+  ];
+  const whole = Math.floor(value + 1e-9);
+  const frac = value - whole;
+  if (frac < 0.03) {
+    return String(whole || Math.round(value * 100) / 100);
+  }
+  for (const [num, den] of fractions) {
+    if (Math.abs(frac - num / den) < 0.04) {
+      return whole > 0 ? `${whole} ${num}/${den}` : `${num}/${den}`;
+    }
+  }
+  return String(Math.round(value * 100) / 100);
+}
 
 function fractionValue(text: string) {
   const parts = text.trim().split(/\s+/);
@@ -137,48 +192,78 @@ function fractionValue(text: string) {
   return total > 0 ? total : null;
 }
 
-export function parseMeasure(measure: string): { quantity: string; unit: string } {
-  const cleaned = measure.replace(/[()]/g, ' ').replace(/-/g, ' ').trim();
+export function parseMeasure(measure: string): { quantity: string; unit: string; extra: string } {
+  const cleaned = measure
+    .replace(/[()]/g, ' ')
+    .replace(/,/g, ' ')
+    .replace(/(\d)\s*-\s*\d+(?:\s*\/\s*\d+)?/, '$1')
+    .trim();
   if (!cleaned) {
-    return { quantity: '1', unit: 'each' };
+    return { quantity: '1', unit: 'each', extra: '' };
   }
-  const tokens = cleaned.split(/\s+/);
-  let qtyEnd = 0;
-  while (qtyEnd < tokens.length && fractionValue(tokens[qtyEnd]) !== null) {
-    qtyEnd += 1;
+  if (/to taste|as needed|as desired|optional/i.test(cleaned) && !/\d/.test(cleaned)) {
+    return { quantity: '', unit: 'to taste', extra: '' };
   }
-  const qtyText = tokens.slice(0, qtyEnd).join(' ');
-  const rest = tokens.slice(qtyEnd);
-  const amount = fractionValue(qtyText);
-  const quantity = amount !== null ? String(Math.round(amount * 100) / 100) : '1';
-  const unitToken = (rest[0] ?? '').toLowerCase().replace(/[^a-z]/g, '');
-  const mapped = UNIT_ALIASES[unitToken];
-  if (mapped && UNIT_SET.has(mapped.toLowerCase())) {
-    return { quantity, unit: mapped };
-  }
+  const split = cleaned.match(
+    /^((?:\d+\s+)?(?:\d+\/\d+|[½⅓⅔¼¾⅛⅜⅝⅞]|\d+\.?\d*))[-\s]*([a-zA-Z].*)?$/u,
+  );
+  const qtyText = split?.[1] ?? '';
+  const restText = (split?.[2] ?? (qtyText ? '' : cleaned)).trim();
+  let amount = fractionValue(qtyText.replace(/\s+/g, ' '));
+  const restTokens = restText.split(/\s+/).filter(Boolean);
+  const unitToken = (restTokens[0] ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  let mapped = UNIT_ALIASES[unitToken];
   if (unitToken === 'kg' || unitToken === 'kilogram' || unitToken === 'kilograms') {
-    return { quantity: String(Math.round(Number(quantity) * 1000)), unit: 'g' };
+    if (amount !== null) {
+      amount *= 1000;
+    }
+    mapped = 'g';
   }
-  return { quantity, unit: 'each' };
+  if (unitToken === 'l' || unitToken === 'liter' || unitToken === 'litre' || unitToken === 'liters' || unitToken === 'litres') {
+    if (amount !== null) {
+      amount *= 1000;
+    }
+    mapped = 'ml';
+  }
+  const extra = (mapped ? restTokens.slice(1) : restTokens).join(' ').trim();
+  const unit = mapped ?? (unitToken || 'each');
+  const quantity = amount !== null ? formatAmount(amount) : qtyText || '1';
+  return { quantity, unit, extra };
 }
 
 function ingredientsFromMeal(meal: MealDbMeal) {
   const lines: { name: string; quantity: string; unit: string }[] = [];
   for (let i = 1; i <= 20; i += 1) {
-    const name = (meal[`strIngredient${i}`] ?? '').trim();
-    if (!name) {
+    const base = (meal[`strIngredient${i}`] ?? '').trim();
+    if (!base) {
       continue;
     }
-    const { quantity, unit } = parseMeasure(meal[`strMeasure${i}`] ?? '');
-    lines.push({ name, quantity, unit });
+    const { quantity, unit, extra } = parseMeasure(meal[`strMeasure${i}`] ?? '');
+    lines.push({
+      name: extra ? `${base}, ${extra}` : base,
+      quantity,
+      unit,
+    });
   }
   return lines;
+}
+
+function notesFromMeal(meal: MealDbMeal) {
+  const steps = (meal.strInstructions ?? '').replace(/\r\n/g, '\n').trim();
+  if (steps) {
+    return steps;
+  }
+  const links = [meal.strSource, meal.strYoutube].filter((value) => (value ?? '').trim());
+  if (links.length > 0) {
+    return `No written steps in this listing. Source:\n${links.join('\n')}`;
+  }
+  return 'No written steps in this listing.';
 }
 
 function mealToDraft(meal: MealDbMeal): RecipeDraft {
   return {
     title: (meal.strMeal ?? '').trim(),
-    notes: (meal.strInstructions ?? '').trim(),
+    notes: notesFromMeal(meal),
     servings: 4,
     calories: '',
     proteinG: '',
@@ -215,11 +300,12 @@ function hitFromMeal(meal: MealDbMeal): MealSearchHit | null {
   }
   mealCache.set(id, meal);
   return {
-    id,
+    id: `mealdb:${id}`,
     title,
     category: (meal.strCategory ?? '').trim(),
     area: (meal.strArea || meal.strCountry || '').trim(),
     ingredients: ingredientBlob(meal),
+    source: 'TheMealDB',
   };
 }
 
@@ -261,42 +347,27 @@ export function catalogFacets(hits: MealSearchHit[]) {
   return { categories, areas };
 }
 
-async function loadCatalog(): Promise<MealSearchHit[]> {
-  const byId = new Map<string, MealSearchHit>();
-  const chunkSize = 8;
-  for (let i = 0; i < LETTERS.length; i += chunkSize) {
-    const chunk = LETTERS.slice(i, i + chunkSize);
-    const pages = await Promise.all(chunk.map((letter) => mealDbJson(`search.php?f=${letter}`)));
-    for (const data of pages) {
-      for (const meal of data.meals ?? []) {
-        const hit = hitFromMeal(meal);
-        if (hit) {
-          byId.set(hit.id, hit);
-        }
-      }
-    }
+export async function searchMeals(query: string): Promise<MealSearchHit[]> {
+  const q = query.trim();
+  if (q.length < 2) {
+    return [];
   }
-  return [...byId.values()].sort((a, b) => a.title.localeCompare(b.title));
-}
-
-export async function fetchCatalog(): Promise<MealSearchHit[]> {
-  if (!catalogPromise) {
-    catalogPromise = loadCatalog().catch((error) => {
-      catalogPromise = null;
-      throw error;
-    });
-  }
-  return catalogPromise;
+  const path =
+    q.length === 1
+      ? `search.php?f=${encodeURIComponent(q)}`
+      : `search.php?s=${encodeURIComponent(q)}`;
+  const data = await mealDbJson(path);
+  return (data.meals ?? [])
+    .map((meal) => hitFromMeal(meal))
+    .filter((hit): hit is MealSearchHit => Boolean(hit));
 }
 
 export async function lookupMeal(id: string): Promise<RecipeDraft> {
-  let meal = mealCache.get(id);
-  if (!meal) {
-    const data = await mealDbJson(`lookup.php?i=${encodeURIComponent(id)}`);
-    meal = data.meals?.[0];
-    if (meal?.idMeal) {
-      mealCache.set(meal.idMeal, meal);
-    }
+  const rawId = id.startsWith('mealdb:') ? id.slice('mealdb:'.length) : id;
+  const data = await mealDbJson(`lookup.php?i=${encodeURIComponent(rawId)}`);
+  const meal = data.meals?.[0];
+  if (meal?.idMeal) {
+    mealCache.set(meal.idMeal, meal);
   }
   if (!meal) {
     throw new Error('That recipe is no longer listed.');
