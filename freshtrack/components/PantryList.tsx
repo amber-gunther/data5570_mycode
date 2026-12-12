@@ -10,7 +10,7 @@ type PantryListProps = {
 
 export function PantryList({ items, onSelect }: PantryListProps) {
   if (items.length === 0) {
-    return <Text style={styles.empty}>No pantry items yet. Add one below.</Text>;
+    return <Text style={styles.empty}>No pantry items yet. Tap Add to log a lot or a location.</Text>;
   }
 
   return (

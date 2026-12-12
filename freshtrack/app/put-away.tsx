@@ -62,8 +62,8 @@ export default function PutAway() {
       <ScrollView contentContainerStyle={styles.content}>
         <Container>
           <Text style={styles.lede}>
-            Put each bag item in the place that matches its expiry guess. Change the chip if it
-            goes in the mini fridge instead of the main fridge.
+            Choose where each item goes. We guess pantry, fridge, or freezer from the food name
+            and fill in an expiry. Change the place if that is wrong.
           </Text>
           {unpack.length === 0 ? (
             <Text style={styles.empty}>Nothing waiting to put away. Tick cart rows on Shop first.</Text>

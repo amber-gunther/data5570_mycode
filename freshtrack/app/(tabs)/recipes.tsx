@@ -22,8 +22,8 @@ export default function Recipes() {
       <Container>
         <Text style={styles.heading}>Saved recipes</Text>
         <Text style={styles.lede}>
-          Open a recipe to see which ingredients you already have in the pantry. Can cook means
-          every line is in the pantry with a matching unit and enough quantity.
+          Open a recipe to cook from the pantry, add it to Shop, or check calories. Can cook means
+          every ingredient is in the pantry with a matching unit and enough quantity.
         </Text>
         <RecipeList recipes={recipes} pantryItems={pantryItems} onSelect={openRecipe} />
         <Button title="Add a recipe" onPress={() => router.push('/recipe/new')} />

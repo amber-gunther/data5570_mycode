@@ -177,7 +177,7 @@ export default function Shop() {
 
   let emptyCopy = 'Select a recipe or add something to the list.';
   if (visibleLines.length === 0 && lines.length > 0) {
-    emptyCopy = 'Remaining Buy rows are skipped. Un-pick a recipe to drop recipe items for good.';
+    emptyCopy = 'Remaining rows are skipped. Turn off a recipe above to drop its items from the list.';
   } else if (selected.length > 0 || staples.length > 0) {
     emptyCopy =
       thisTrip.length > 0
@@ -192,10 +192,9 @@ export default function Shop() {
       <Container>
         <Text style={styles.heading}>Shopping list</Text>
         <Text style={styles.lede}>
-          Pick recipes, jot a one-off like an extra loaf of bread, or mark staples to keep on hand.
-          Tick items as they go in the cart. Recipes seed the Buy list; change the pack size and
-          unit to whatever is on the shelf (2 Tbsp of peanut butter can become 40 oz). Use each for
-          bananas and other whole foods. I bought this opens Put away. Skip if the store is out.
+          Choose recipes (amounts follow the serving size you set), then add extras or staples.
+          Tick what went in the cart. Change the buy amount and unit to match the pack on the
+          shelf — use each for bananas. Skip if the store is out. I bought this opens Put away.
         </Text>
         {recipes.map((recipe) => {
           const on = selectedIds.includes(recipe.id);
@@ -242,7 +241,7 @@ export default function Shop() {
         {thisTrip.length > 0 ? (
           <>
             <Text style={styles.subheading}>This trip</Text>
-            <Text style={styles.hint}>One-offs. They leave the list after you buy them.</Text>
+            <Text style={styles.hint}>One-off extras. They leave the list after you put them away.</Text>
             {thisTrip.map((extra) => (
               <ExtraRow key={extra.id} extra={extra} onRemove={handleRemoveExtra} />
             ))}
@@ -251,13 +250,13 @@ export default function Shop() {
 
         <Text style={styles.subheading}>Keep on hand</Text>
         <Text style={styles.hint}>
-          Bagels, snacks, and other staples stay here. They show under Buy when the pantry is short.
+          Bagels, snacks, and other staples stay here. They show under To buy when the pantry is short.
         </Text>
         {staples.map((extra) => (
           <ExtraRow key={extra.id} extra={extra} onRemove={handleRemoveExtra} />
         ))}
 
-        <Text style={styles.subheading}>Buy</Text>
+        <Text style={styles.subheading}>To buy</Text>
         {visibleLines.length === 0 ? (
           <Text style={styles.empty}>{emptyCopy}</Text>
         ) : (
@@ -280,7 +279,7 @@ export default function Shop() {
                 <View style={styles.copy}>
                   <Text style={styles.name}>{line.name}</Text>
                   <Text style={styles.meta}>
-                    need {formatQty(line.buy)} {line.unit} · have {line.have} {line.unit} ·{' '}
+                    Need {formatQty(line.buy)} {line.unit} · have {line.have} {line.unit} ·{' '}
                     {line.recipeTitles.join(', ')}
                   </Text>
                   <View style={styles.buyQtyRow}>
@@ -306,9 +305,9 @@ export default function Shop() {
           })
         )}
         {visibleLines.some((line) => inCart[lineKey(line)]) ? (
-          <Button title="I bought this (put away)" onPress={handleBought} />
+          <Button title="I bought this — put away" onPress={handleBought} />
         ) : visibleLines.length > 0 ? (
-          <Text style={styles.empty}>Tick what went in the cart, then add those lots.</Text>
+          <Text style={styles.empty}>Tick what went in the cart, then tap I bought this to put them away.</Text>
         ) : null}
       </Container>
     </ScrollView>

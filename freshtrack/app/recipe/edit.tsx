@@ -78,7 +78,7 @@ export default function EditRecipe() {
               submitLabel="Save changes"
             />
           ) : (
-            <Text>That recipe is not in the store.</Text>
+            <Text>That recipe is not in your list.</Text>
           )}
         </Container>
       </ScrollView>

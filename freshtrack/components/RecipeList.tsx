@@ -12,7 +12,9 @@ type RecipeListProps = {
 
 export function RecipeList({ recipes, pantryItems, onSelect }: RecipeListProps) {
   if (recipes.length === 0) {
-    return <Text style={styles.empty}>No saved recipes yet.</Text>;
+    return (
+      <Text style={styles.empty}>No saved recipes yet. Tap Add a recipe to search online or type your own.</Text>
+    );
   }
 
   return (

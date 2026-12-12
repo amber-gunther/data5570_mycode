@@ -48,8 +48,8 @@ export function AddStoragePlace({ startOpen = false, onClose, onSaved }: AddStor
   return (
     <View style={styles.box}>
       <Text style={styles.hint}>
-        Name it (mini fridge) and pick the kind so expiry guesses stay right — fridge days for a
-        mini fridge.
+        Give it a name (for example, mini fridge) and pick pantry, fridge, or freezer. Expiry
+        guesses follow that kind, so a mini fridge still uses fridge times.
       </Text>
       <TextInput style={styles.input} placeholder="Name (e.g. mini fridge)" value={name} onChangeText={setName} />
       <Text style={styles.label}>Kind</Text>

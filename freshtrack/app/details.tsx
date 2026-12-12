@@ -209,8 +209,8 @@ export default function Details() {
                 <Button title="+" onPress={() => handleStep(1)} style={styles.step} />
               </View>
               <Text style={styles.hint}>
-                Use − / + for spills, snacks, or anything that isn't a saved recipe. Quantity
-                cannot go below 0.
+                Use − / + for spills or snacks. Cooking a recipe subtracts from lots on its own.
+                Quantity cannot go below 0.
               </Text>
               <Text style={styles.label}>Storage</Text>
               <Text style={[styles.value, { color: themeForPlace(item.storage_zone, customPlaces).text }]}>
@@ -228,7 +228,7 @@ export default function Details() {
             </>
           )
         ) : (
-          <Text style={styles.missing}>That pantry item is not in the store.</Text>
+          <Text style={styles.missing}>That lot is not in the pantry.</Text>
         )}
       </Container>
     </ScrollView>

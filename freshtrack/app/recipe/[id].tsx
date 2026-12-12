@@ -78,10 +78,10 @@ export default function RecipeDetails() {
     }
     dispatch(cookRecipeOnServer(plan.deductions))
       .unwrap()
-      .then(() => setMessage('Pantry updated for this recipe. Undo is available.'))
+      .then(() => setMessage('Used those ingredients from the pantry. You can undo.'))
       .catch(() => {
         dispatch(useIngredients(plan.deductions));
-        setMessage('Pantry updated on this device (server save failed).');
+        setMessage('Used those ingredients on this device.');
       });
   }
 
@@ -141,13 +141,13 @@ export default function RecipeDetails() {
                   <Text style={styles.label}>Macros</Text>
                   <Text style={styles.notes}>
                     {formatMacros(scaled ?? recipe)}
-                    {cookServings !== recipe.servings ? ' for this serving count' : ' per serving'}
+                    {cookServings !== recipe.servings ? ' for these servings' : ' per serving'}
                   </Text>
                 </>
               ) : null}
               {recipe.notes ? (
                 <>
-                  <Text style={styles.label}>Notes</Text>
+                  <Text style={styles.label}>Notes and steps</Text>
                   <Text style={styles.notes}>{recipe.notes}</Text>
                 </>
               ) : null}
@@ -205,14 +205,14 @@ export default function RecipeDetails() {
                 </Text>
               ) : (
                 <Text style={styles.blocked}>
-                  This only logs when every ingredient is in the pantry, uses the same unit,
-                  and you have enough. Nothing is skipped.
+                  I made this only works when every ingredient is in the pantry, uses a matching
+                  unit, and you have enough. Missing items are not skipped.
                 </Text>
               )}
               {message ? <Text style={styles.success}>{message}</Text> : null}
             </>
           ) : (
-            <Text style={styles.missing}>That recipe is not in the store.</Text>
+            <Text style={styles.missing}>That recipe is not in your list.</Text>
           )}
         </Container>
       </ScrollView>

@@ -136,7 +136,7 @@ export default function NewRecipe() {
       })
       .catch(() => {
         if (!cancelled) {
-          setMacroNote('Could not reach USDA to estimate macros.');
+          setMacroNote('Could not estimate macros right now. You can still add the recipe.');
         }
       });
     return () => {
@@ -173,7 +173,7 @@ export default function NewRecipe() {
           {step === 'choose' ? (
             <>
               <Text style={styles.lede}>
-                Search a public recipe catalog, or type one you already know.
+                Search an online catalog, or type a recipe you already know.
               </Text>
               <Button title="Search online" onPress={() => setStep('search')} />
               <View style={styles.gap} />
@@ -190,9 +190,11 @@ export default function NewRecipe() {
           {step === 'type' ? (
             <>
               <Pressable onPress={() => setStep('choose')}>
-                <Text style={styles.back}>← Other options</Text>
+                <Text style={styles.back}>← Search or type</Text>
               </Pressable>
-              <Text style={styles.lede}>Saved here so shopping and cook-from-pantry can use it.</Text>
+              <Text style={styles.lede}>
+                Save it here so Shop and the pantry can use it when you cook.
+              </Text>
               <RecipeForm
                 draft={draft}
                 onChange={setDraft}
@@ -205,7 +207,7 @@ export default function NewRecipe() {
           {step === 'search' ? (
             <>
               <Pressable onPress={() => setStep('choose')}>
-                <Text style={styles.back}>← Other options</Text>
+                <Text style={styles.back}>← Search or type</Text>
               </Pressable>
               <View style={styles.headerRow}>
                 <Text style={styles.listHeading}>Online recipes</Text>
@@ -220,12 +222,12 @@ export default function NewRecipe() {
                 </Pressable>
               </View>
               <Text style={styles.lede}>
-                Browse the catalog, or open the menu to filter by meat, kind, or cuisine. Cook
-                time, calories, and serving size are not in this catalog.
+                Browse recipes, or tap Filter for meat, kind, or cuisine. This catalog does not
+                list cook time or calories; we estimate those when you preview a recipe.
               </Text>
               <TextInput
                 style={styles.input}
-                placeholder="Filter by name"
+                placeholder="Search by name"
                 value={query}
                 onChangeText={setQuery}
               />
@@ -303,7 +305,10 @@ export default function NewRecipe() {
                 <Text style={styles.back}>← Back to results</Text>
               </Pressable>
               <Text style={styles.heading}>{draft.title}</Text>
-              <Text style={styles.meta}>Default servings: {draft.servings}</Text>
+              <Text style={styles.meta}>
+                Servings start at {draft.servings} because this catalog does not list a count. You
+                can change that after you save.
+              </Text>
               <Text style={styles.macroNote}>{macroNote}</Text>
               <Text style={styles.subheading}>Ingredients</Text>
               {draft.ingredients.map((line, index) => (

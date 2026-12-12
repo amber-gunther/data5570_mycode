@@ -28,7 +28,7 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
     try {
       const macros = await estimateRecipeMacros(draft);
       if (macrosAreBlank(macros)) {
-        setEstimateNote('USDA did not return macros for these ingredients. Type them in.');
+        setEstimateNote('Could not estimate macros for these ingredients. Type them in.');
         return;
       }
       onChange({
@@ -38,7 +38,7 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
         carbsG: macros.carbsG === null ? '' : String(macros.carbsG),
         fatG: macros.fatG === null ? '' : String(macros.fatG),
       });
-      setEstimateNote('Filled from USDA FoodData Central. Edit any number before saving.');
+      setEstimateNote('Filled from ingredient amounts and the cooking steps. Edit any number before saving.');
     } catch {
       setEstimateNote('Estimate failed. You can still type macros.');
     } finally {
@@ -84,15 +84,15 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
       />
       <TextInput
         style={[styles.input, styles.notes]}
-        placeholder="Notes (optional)"
+        placeholder="Notes and steps (optional)"
         multiline
         value={draft.notes}
         onChangeText={(value) => setField('notes', value)}
       />
       <Text style={styles.subheading}>Macros per serving</Text>
       <Text style={styles.hint}>
-        Leave blank and we estimate from USDA amounts plus the cooking steps in notes, or fill
-        them yourself.
+        Leave blank to estimate from ingredient amounts and the cooking steps, or type your own
+        numbers.
       </Text>
       <View style={styles.row}>
         <TextInput
@@ -127,7 +127,7 @@ export function RecipeForm({ draft, onChange, onSubmit, submitLabel }: RecipeFor
         />
       </View>
       <Button
-        title={estimating ? 'Estimating…' : 'Estimate from USDA'}
+        title={estimating ? 'Estimating…' : 'Estimate macros'}
         onPress={handleEstimate}
         disabled={estimating}
       />

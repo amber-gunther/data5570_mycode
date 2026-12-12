@@ -103,9 +103,9 @@ export default function Home() {
           <View style={styles.panel}>
             <Text style={styles.subheading}>Add a lot</Text>
             <Text style={styles.hint}>
-              Each add is its own package. Two milk jugs with different expiries stay as two rows;
-              cooking uses the oldest first. Leave expiry blank and we guess from the food and
-              storage. Add a new location from the menu first if it is not in the list yet.
+              Each save is its own package. Two milk jugs with different expiry dates stay as two
+              rows; cooking uses the oldest first. Leave expiry blank and we guess from the food
+              and where you store it. Add a location first if it is not in the list yet.
             </Text>
             <TextInput
               style={styles.input}
